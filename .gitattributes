@@ -1,5 +1,17 @@
 # Git attributes
 
+# Normalize line endings: store and check out text files with LF
+* text=auto eol=lf
+
+# Binary assets
+*.webp binary
+*.woff2 binary
+*.png binary
+*.jpg binary
+*.ico binary
+*.zip binary
+*.7z binary
+
 # Mark vendored and documentation
 extras/* linguist-vendored=true
 docs/* linguist-documentation=true
