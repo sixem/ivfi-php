@@ -1,5 +1,5 @@
 /** Config */
-import selectorClass from '../../classes/selector';
+import { selector } from '../../classes/selector';
 import { config } from '../../config/config';
 import data from '../../config/data';
 
@@ -12,8 +12,7 @@ import {
 	TOptimizeRowItem
 } from '../../types';
 
-const componentFilter: TComponentFilter = {},
-	selector: selectorClass = data.instances.selector;
+const componentFilter: TComponentFilter = {};
 
 /**
  * Filter types

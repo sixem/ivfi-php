@@ -73,3 +73,5 @@ export default class selectorClass
 		return this.data[identifier];
 	}
 }
+/** Shared instance, created when this module is first loaded (the DOM is already parsed by then) */
+export const selector = new selectorClass();

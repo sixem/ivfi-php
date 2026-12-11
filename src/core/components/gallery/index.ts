@@ -76,7 +76,6 @@ export class componentGallery
 				: null;
 
 			data.sets.refresh = false;
-			data.sets.preview.video = null;
 
 			if(items !== null && items.length === 0)
 			{

@@ -3,6 +3,7 @@ import { formatDate } from '../../vendors/date/date';
 /** Config */
 import { config, user } from '../../config/config';
 import data from '../../config/data';
+import { selector } from '../../classes/selector';
 /** Modules */
 import { eventHooks } from '../../modules/event-hooks';
 import { createTooltip } from '../../modules/tooltip';
@@ -26,7 +27,6 @@ import {
 } from '../../types';
 
 /* References */
-const selector = data.instances.selector;
 
 /* Create main object */
 const main: MComponentMain.TCapsule = {
@@ -503,7 +503,6 @@ main.sortTableColumn = (target: HTMLTableCellElement) =>
 	}
 
 	data.sets.refresh = true;
-	data.sets.selected = null;
 	main.selection.refresh();
 };
 

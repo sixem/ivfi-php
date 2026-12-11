@@ -1,6 +1,7 @@
 /** Config */
 import { config } from '../../config/config';
 import data from '../../config/data';
+import { selector } from '../../classes/selector';
 /** Modules */
 import { eventHooks } from '../../modules/event-hooks';
 import { DOM, playPreviewVideo, setVideoVolume } from '../../helpers';
@@ -15,7 +16,6 @@ const events: {
 	handlePreviewScroll?: (event: WheelEvent) => void
 } = {};
 
-const selector = data.instances.selector;
 
 const scrollData: {
 	break: boolean;
