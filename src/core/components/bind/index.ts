@@ -3,8 +3,7 @@ import { config } from '../../config/config';
 import data from '../../config/data';
 /** Modules */
 import { eventHooks } from '../../modules/event-hooks';
-import { DOM, setVideoVolume } from '../../helpers';
-import { playVideo } from '../../helpers/media';
+import { DOM, playPreviewVideo, setVideoVolume } from '../../helpers';
 import { log } from '../../modules/logger';
 
 /** Constants */
@@ -100,7 +99,7 @@ events.handlePreviewScroll = (event: WheelEvent): void =>
 			{
 				const video = data.preview.data.element as HTMLVideoElement;
 				setVideoVolume(video, data.preview.volume / 100);
-				void playVideo(video, true, () => data.preview.data?.element === video);
+				void playPreviewVideo(video, () => data.preview.data?.element === video);
 			}
 		}
 

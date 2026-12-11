@@ -2154,7 +2154,7 @@ function constructFooter($renderTime, $config, $version)
       'class' => 'currentPageInfo'
     ], sprintf('Generated in %s', Helpers::createElement('span', [
       'class' => 'generationTime'
-    ], sprintf('%.0f', $renderTime * 1000) . ' ms')))
+    ], rtrim(rtrim(number_format($renderTime * 1000, 2, '.', ''), '0'), '.') . ' ms')))
   ];
 
   if($config['credits'] !== false)

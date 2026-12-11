@@ -57,12 +57,50 @@ html > body > .tooltip {
   top: 8px;
   left: 8px;
   display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: max-content;
+  max-width: min(15rem, calc(100vw - 32px));
   color: #fff;
+  font: 500 0.8125rem / 1.35 Inter, sans-serif;
   pointer-events: none;
-  filter: drop-shadow(0 1px 3px #000);
-  animation: preview-volume-hint-fade 400ms ease 1200ms forwards;
-}
+  user-select: none;
+  transition: opacity 250ms ease;
 
-@keyframes preview-volume-hint-fade {
-  to { opacity: 0; }
+  &.is-hidden {
+    opacity: 0;
+  }
+
+  .previewVolumeBadge,
+  .previewSoundPrompt {
+    box-sizing: border-box;
+    padding: 4px 6px;
+    border-radius: 4px;
+    background: rgb(8 9 10 / 75%);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 20%);
+  }
+
+  .previewVolumeBadge {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+  }
+
+  .previewSoundPrompt {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 }

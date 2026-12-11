@@ -757,7 +757,8 @@ export default class galleryClass
 	 */
 	private getReverseOptions = (url: string): object =>
 	{
-		url = this.encodeUrl(document.location.origin + url);
+		// The selected source is already encoded for loading; escape it as one query value.
+		url = encodeURIComponent(new URL(url, document.baseURI).href);
 
 		const reverseObj = {};
 
@@ -798,7 +799,7 @@ export default class galleryClass
 		container.innerHTML = Object.keys(options).map((site: string) =>
 		{
 			return DOM.new('a', {
-				class: 'reverse-link', target: '_blank', href: options[site], text: site
+				class: 'reverse-link', target: '_blank', rel: 'noopener noreferrer', href: options[site], text: site
 			}).outerHTML;
 		}).join('');
 

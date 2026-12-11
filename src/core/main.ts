@@ -9,8 +9,8 @@ import { log } from './modules/logger';
 import { createIcon } from './icons';
 import { eventHooks } from './modules/event-hooks';
 import { disposePage, onPageReplace } from './modules/lifecycle';
-import { enablePreviewSound, hasPreviewSoundPrompt } from './helpers/previewUtils';
-import { playVideo, isAutoplayMuted } from './helpers/media';
+import { enablePreviewSound, hasPreviewSoundPrompt, playPreviewVideo } from './helpers/previewUtils';
+import { isAutoplayMuted } from './helpers/media';
 import { getAudioVolume, saveAudioVolume } from './helpers/audioVolume';
 import { AudioPreview } from './components/audio/preview';
 import { createOverlayScrollbar } from './modules/scrollbar';
@@ -332,7 +332,7 @@ if(config.get('mobile') === false
 			video.addEventListener('loadeddata', reveal);
 			video.addEventListener('seeked', reveal);
 			setVideoVolume(video, data.preview.volume / 100, false);
-			void playVideo(video, true, () => data.preview.data?.element === video);
+			void playPreviewVideo(video, () => data.preview.data?.element === video);
 			reveal();
 		} else {
 			/* Not a video, clear resume */
@@ -405,7 +405,7 @@ if(config.get('mobile') === false
 		if(video instanceof HTMLVideoElement && isAutoplayMuted(video))
 		{
 			setVideoVolume(video, data.preview.volume / 100);
-			void playVideo(video, true, () => data.preview.data?.element === video);
+			void playPreviewVideo(video, () => data.preview.data?.element === video);
 		}
 	};
 	window.addEventListener('pointerdown', unlockVideo);

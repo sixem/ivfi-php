@@ -86,24 +86,39 @@ test('gallery: audio controls, preview handoff and responsive sidebar', { timeou
 			tone.start();
 			stream.addTrack(output.stream.getAudioTracks()[0]);
 			const recorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8,opus' });
-			const chunks = [];
+			const silentStream = canvas.captureStream(10);
+			const silentRecorder = new MediaRecorder(silentStream, { mimeType: 'video/webm;codecs=vp8' });
+			const chunks = [], silentChunks = [];
 			recorder.ondataavailable = event => chunks.push(event.data);
+			silentRecorder.ondataavailable = event => silentChunks.push(event.data);
 			const done = new Promise(resolve => { recorder.onstop = resolve; });
+			const silentDone = new Promise(resolve => { silentRecorder.onstop = resolve; });
 			const timer = setInterval(() => { context.fillStyle = 'purple'; context.fillRect(0, 0, 64, 64); }, 50);
 			recorder.start();
+			silentRecorder.start();
 			await new Promise(resolve => setTimeout(resolve, 1200));
 			recorder.stop();
-			await done;
+			silentRecorder.stop();
+			await Promise.all([done, silentDone]);
 			clearInterval(timer);
 			stream.getTracks().forEach(track => track.stop());
+			silentStream.getTracks().forEach(track => track.stop());
 			await audio.close();
-			return Array.from(new Uint8Array(await new Blob(chunks).arrayBuffer()));
+			return {
+				audible: Array.from(new Uint8Array(await new Blob(chunks).arrayBuffer())),
+				silent: Array.from(new Uint8Array(await new Blob(silentChunks).arrayBuffer()))
+			};
 		});
 		await recording.close();
-		await writeFile(join(files, 'c-video.webm'), Buffer.from(bytes));
-		t.after(() => rm(join(files, 'c-video.webm'), { force: true }));
-		const page = await openPage(t);
-		await page.addInitScript(() => {
+		await Promise.all([
+			writeFile(join(files, 'c-video.webm'), Buffer.from(bytes.audible)),
+			writeFile(join(files, 'd-silent.webm'), Buffer.from(bytes.silent))
+		]);
+		t.after(() => Promise.all([
+			rm(join(files, 'c-video.webm'), { force: true }),
+			rm(join(files, 'd-silent.webm'), { force: true })
+		]));
+		const blockAutoplay = () => {
 			// Browser automation evaluations can grant activation; model real pointer/key gestures explicitly.
 			let activated = false;
 			Object.defineProperty(navigator, 'userActivation', { value: { get hasBeenActive() { return activated; } } });
@@ -115,62 +130,117 @@ test('gallery: audio controls, preview handoff and responsive sidebar', { timeou
 				return play.call(this);
 			};
 			localStorage.setItem('IVFi.audioVolume', '61');
-		});
+		};
+		const page = await openPage(t);
+		await page.addInitScript(blockAutoplay);
 		await visit(page);
 		await page.locator('a.preview[href="/c-video.webm"]').hover();
 		await page.waitForFunction(() => {
 			const video = document.querySelector('.preview-container video');
 			return video?.muted && !video.paused && video.readyState >= 2;
-		});
+		}, null, { timeout: 10000 });
+		const hint = page.locator('.preview-container #indicatorPreviewVolume');
+		assert.equal(await hint.getAttribute('role'), 'status');
+		assert.equal(await page.locator('.overlayStack #indicatorPreviewVolume').count(), 0);
 		await page.mouse.wheel(0, -100);
-		await page.waitForFunction(() => document.querySelector('#indicatorPreviewVolume')?.textContent.includes('39%'));
-		assert.match(await page.locator('#indicatorPreviewVolume').textContent(), /Click to enable sound/);
+		await page.waitForFunction(() => document.querySelector('.previewVolumeValue')?.textContent === '39%');
+		assert.equal(await hint.getAttribute('data-state'), 'blocked');
+		assert.equal(await hint.locator('.previewSoundPrompt').textContent(), 'Click filename to enable sound');
 		assert.equal(await page.locator('.preview-container video').evaluate(video => video.paused), false);
 		assert.equal(await page.evaluate(() => localStorage.getItem('IVFi.audioVolume')), '61');
-		await page.keyboard.press('a');
+		assert.equal(await hint.evaluate(element => {
+			const badge = element.getBoundingClientRect();
+			const video = element.parentElement.querySelector('video').getBoundingClientRect();
+			return badge.left >= video.left && badge.top >= video.top && badge.left < video.right && badge.top < video.bottom;
+		}), true, 'the volume cue starts over the video');
+		await page.locator('a.preview[href="/c-video.webm"]').evaluate(anchor =>
+			anchor.dispatchEvent(new MouseEvent('mousemove', {
+				bubbles: true, clientX: innerWidth - 1, clientY: 200, movementX: 1
+			})));
+		await page.waitForFunction(() => {
+			const video = document.querySelector('.preview-container video')?.getBoundingClientRect();
+			const prompt = document.querySelector('.previewSoundPrompt')?.getBoundingClientRect();
+			const badge = document.querySelector('.previewVolumeBadge')?.getBoundingClientRect();
+			return video && prompt && badge && video.left > innerWidth - 100 && prompt.width > 120
+				&& prompt.left >= 8 && prompt.right <= innerWidth - 7 && badge.right <= innerWidth - 7;
+		}, null, { timeout: 5000 });
+		await page.waitForTimeout(50);
+		await page.mouse.wheel(0, -100);
+		await page.waitForFunction(() => document.querySelector('.previewVolumeValue')?.textContent === '41%');
+
+		await page.locator('a.preview[href="/c-video.webm"]').click();
 		await page.waitForFunction(() => {
 			const video = document.querySelector('.preview-container video');
-			return !video.muted && !video.paused && video.volume === 0.39;
+			return video && !video.muted && !video.paused && video.volume === 0.41;
 		});
-		const activatedHint = await page.locator('#indicatorPreviewVolume').textContent();
+		await hint.getByText('Scroll to adjust volume').waitFor();
+		assert.equal(await hint.getAttribute('data-state'), 'volume');
+		assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('gallery-is-visible')), false,
+			'enabling sound does not open the gallery');
+		await page.waitForFunction(() => document.querySelector('#indicatorPreviewVolume')?.classList.contains('is-hidden'));
+		await page.mouse.wheel(0, -100);
+		await page.waitForFunction(() => document.querySelector('.previewVolumeValue')?.textContent === '43%');
+		assert.equal(await hint.evaluate(element => element.classList.contains('is-hidden')), false,
+			'a later volume change brings the cue back');
+
 		const cell = page.locator('tr.file').filter({ has: page.locator('a[href="/a-track.wav"]') }).locator('td').nth(1);
 		await cell.dispatchEvent('click', { button: 0 });
-		await page.waitForFunction(() => document.querySelectorAll('.overlayItem.is-visible').length === 2);
-		await page.waitForFunction(() => {
-			const volume = document.querySelector('#indicatorPreviewVolume').getBoundingClientRect();
-			const selected = document.querySelector('.selectionSummary').getBoundingClientRect();
-			return selected.top >= volume.bottom && selected.height < 34;
-		});
-		assert.equal(await page.locator('.overlayItem.is-visible').first().locator('#indicatorPreviewVolume').count(), 1);
+		await page.locator('.selectionSummary').waitFor();
+		assert.equal(await page.locator('.overlayItem.is-visible').count(), 1, 'the selection summary remains independent');
 		await page.locator('.selectionSummary').click();
 		await page.locator('.contextMenu:not([hidden])').waitFor();
-		await page.waitForFunction(() => !document.querySelector('#indicatorPreviewVolume').closest('.overlayItem').classList.contains('is-visible'));
-		assert.equal(await page.locator('#indicatorPreviewVolume').evaluate(e => e.closest('.overlayItem').getAnimations().length > 0), true, 'exit animates the collapsing row');
-		await page.waitForFunction(() => Math.abs(document.querySelector('.selectionSummary').getBoundingClientRect().top
-			- document.querySelector('.overlayStack').getBoundingClientRect().top) < 1);
 		assert.equal(await page.evaluate(() => {
 			const toast = document.querySelector('.selectionSummary').getBoundingClientRect();
 			const menu = document.querySelector('.contextMenu').getBoundingClientRect();
-			return Math.abs(menu.top - toast.bottom - 4) < 1;
-		}), true, 'open menu follows the toast as the preceding notice collapses');
-		assert.doesNotMatch(activatedHint, /Click to enable sound/, 'activation clears the obsolete mute hint');
+			return Math.abs(menu.top - toast.bottom - 4) < 1
+				&& Math.abs(toast.left + toast.width / 2 - menu.left - menu.width / 2) < 1;
+		}), true, 'the selection menu remains positioned under the toast');
 		await page.keyboard.press('Escape');
+		await page.locator('a.preview[href="/d-silent.webm"]').hover();
+		await page.waitForFunction(() => document.querySelector('#indicatorPreviewVolume')?.dataset.state === 'no-audio');
+		assert.equal(await page.locator('.previewVolumeValue').textContent(), 'No audio');
+		assert.equal(await page.locator('.previewSoundPrompt').isHidden(), true);
+		assert.equal(await page.locator('#indicatorPreviewVolume').count(), 1, 'the previous preview leaves no stale indicator');
+
 		await page.locator('a.preview[href="/c-video.webm"]').hover();
-		await page.waitForFunction(() => document.querySelector('.preview-container video')?.readyState >= 2);
-		await page.mouse.wheel(0, -100);
-		await page.waitForFunction(() => document.querySelectorAll('.overlayItem.is-visible').length === 2);
-		assert.equal(await page.locator('.overlayItem.is-visible').first().locator('.selectionSummary').count(), 1, 'new notices join below the existing one');
-		await page.locator('.selectionSummary').click();
-		await page.locator('.contextMenu:not([hidden])').waitFor();
-		assert.equal(await page.evaluate(() => {
-			const toast = document.querySelector('.selectionSummary').getBoundingClientRect();
-			const menu = document.querySelector('.contextMenu').getBoundingClientRect();
-			return Math.abs(toast.left + toast.width / 2 - menu.left - menu.width / 2) < 1;
-		}), true, 'selection menu centers under the toast');
-		await page.keyboard.press('Escape');
-		await cell.dispatchEvent('click', { button: 0 });
-		await page.waitForFunction(() => Math.abs(document.querySelector('#indicatorPreviewVolume').getBoundingClientRect().top
-			- document.querySelector('.overlayStack').getBoundingClientRect().top) < 1);
+		await page.waitForFunction(() => {
+			const video = document.querySelector('.preview-container video');
+			return video && !video.paused && !video.muted;
+		});
+		assert.equal(await page.locator('.previewSoundPrompt').isHidden(), true);
+
+		await visit(page);
+		await page.keyboard.press('a');
+		await page.locator('a.preview[href="/c-video.webm"]').hover();
+		await page.getByText('Scroll to adjust volume').waitFor();
+
+		const keyboardPage = await openPage(t);
+		await keyboardPage.addInitScript(blockAutoplay);
+		await visit(keyboardPage);
+		await keyboardPage.locator('a.preview[href="/c-video.webm"]').hover();
+		await keyboardPage.waitForFunction(() => {
+			const video = document.querySelector('.preview-container video');
+			return video?.muted && !video.paused && video.readyState >= 2;
+		}, null, { timeout: 10000 });
+		await keyboardPage.mouse.wheel(0, -100);
+		await keyboardPage.waitForFunction(() => document.querySelector('#indicatorPreviewVolume')?.dataset.state === 'blocked');
+		await keyboardPage.keyboard.press('a');
+		await keyboardPage.waitForFunction(() => {
+			const video = document.querySelector('.preview-container video');
+			return video && !video.muted && !video.paused && video.volume === 0.39;
+		});
+		await keyboardPage.getByText('Scroll to adjust volume').waitFor();
+
+		const mutedPage = await openPage(t);
+		await mutedPage.addInitScript(() => localStorage.setItem('IVFi.previewVolume', '1'));
+		await visit(mutedPage);
+		await mutedPage.locator('a.preview[href="/c-video.webm"]').hover();
+		await mutedPage.waitForFunction(() => document.querySelector('.preview-container video')?.readyState >= 2);
+		await mutedPage.mouse.wheel(0, 100);
+		await mutedPage.waitForFunction(() => document.querySelector('.previewVolumeValue')?.textContent === 'Muted');
+		assert.equal(await mutedPage.locator('#indicatorPreviewVolume').getAttribute('data-state'), 'muted');
+		assert.equal(await mutedPage.locator('.previewSoundPrompt').isHidden(), true);
+		assert.equal(await mutedPage.locator('.preview-container video').evaluate(video => video.muted), true);
 	});
 
 	await t.test('audio volume is independent, survives reload, and ignores wheel before activation', async t => {
