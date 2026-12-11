@@ -56,6 +56,24 @@ export const identifyExtension = (
 };
 
 /**
+ * Encodes an item URL for use as a media source.
+ *
+ * With `encodeAll`, the server has already written `#` and `?` as `%23` and
+ * `%3F`, so `encodeURI` would double-encode them; only any remaining raw `#`
+ * and `?` are encoded here (every occurrence, e.g. from processor callbacks).
+ * Otherwise the raw URL is passed through `encodeURI`.
+ * `+` is always encoded so it can't be read as a space.
+ */
+export const encodeUrl = (input: string, encodeAll = false): string =>
+{
+	const encoded = encodeAll
+		? input.replace(/#/g, '%23').replace(/\?/g, '%3F')
+		: encodeURI(input);
+
+	return encoded.replace(/\+/g, '%2B');
+};
+
+/**
  * Strips `?` and anything that follows from a URL
  */
 export const stripUrl = (url: string): string =>

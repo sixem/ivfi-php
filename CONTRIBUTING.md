@@ -25,4 +25,10 @@ For browser tests, install Chromium with `pnpm exec playwright-core install chro
 
 PHP defaults live in `src/php/config.php` and are embedded at build time. Edit sources rather than generated files in `build/`.
 
+The PHP indexer is built from parts that `src/php/template.php` inlines into a single file:
+
+- `src/php/lib/` declares classes and functions only (helpers, auth, themes, configuration, `Indexer`, page builders), so tests can `require` them directly.
+- `src/php/steps/` runs the request in order: error handling, request state, configuration, listing, then the page head.
+- `template.php` holds the build-time values and the HTML view. Parts are plain PHP: use `__IVFI_ASSET_PATH__` for the asset directory and `IVFI_DEV_SERVER` for dev-only behavior.
+
 `pnpm run pack-release` writes release ZIPs to `releases/`.

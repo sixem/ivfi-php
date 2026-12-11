@@ -20,7 +20,7 @@ import { getAudioVolume, saveAudioVolume } from '../../helpers/audioVolume';
 /** Classes */
 import optimizeClass from './../optimize';
 /** Helpers */
-import { DOM, debounce } from '../../helpers';
+import { DOM, debounce, encodeUrl } from '../../helpers';
 /** Stylesheet */
 import '../../../css/gallery.scss';
 
@@ -312,19 +312,8 @@ export default class galleryClass
 	/**
 	 * Encodes a URL
 	 */
-	private encodeUrl = (input: string): string => 
-	{
-		let encoded = !this.options.encodeAll ? encodeURI(input) : input;
-
-		if(this.options.encodeAll)
-		{
-			encoded = encoded.replace('#', '%23').replace('?', '%3F');
-		}
-
-		encoded = encoded.replace('+', '%2B');
-
-		return encoded;
-	}
+	private encodeUrl = (input: string): string =>
+		encodeUrl(input, this.options.encodeAll);
 
 	/**
 	 * Gets the extension from a filename

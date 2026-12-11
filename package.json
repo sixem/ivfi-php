@@ -15,7 +15,6 @@
   },
   "devDependencies": {
     "@types/js-cookie": "^3.0.2",
-    "@types/modernizr": "^3.5.3",
     "@typescript-eslint/eslint-plugin": "^5.37.0",
     "@typescript-eslint/parser": "^5.37.0",
     "autoprefixer": "^10.4.8",
@@ -24,7 +23,6 @@
     "eslint": "^7.32.0",
     "html-webpack-plugin": "^5.3.1",
     "mini-css-extract-plugin": "^1.6.0",
-    "moment": "^2.31.0",
     "playwright-core": "1.64.1",
     "postcss": "^8.5.28",
     "postcss-loader": "^7.0.1",
@@ -45,7 +43,7 @@
     "build-dev-watch": "webpack --config scripts/build/webpack.config.js --mode=development --watch",
     "make-standalone": "webpack --config scripts/build/webpack.config.js --mode=production && node ./scripts/make-standalone.js",
     "lint": "eslint \"./src/core/**/*.ts\" \"scripts/**/*.js\" && stylelint \"./src/css/**/*.scss\"",
-    "test": "pnpm run lint && pnpm run build && node ./scripts/make-standalone.js && node --test scripts/test-standalone.js scripts/test-optimize.js scripts/test-archive-selection-totals.js scripts/test-archive.js scripts/test-dev.js",
+    "test": "pnpm run lint && pnpm run build && node ./scripts/make-standalone.js && node --test scripts/test-standalone.js scripts/test-optimize.js scripts/test-encode-url.js scripts/test-archive-selection-totals.js scripts/test-archive.js scripts/test-dev.js",
     "pack-release": "bash ./scripts/pack-release.sh",
     "test:dev": "node --test scripts/test-dev.js scripts/test-dev-server.js scripts/test-dev-watch.js",
     "test:gallery": "node --test scripts/test-gallery.js"

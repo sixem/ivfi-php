@@ -35,7 +35,8 @@ import {
 	debounce,
 	setVideoVolume,
 	identifyExtension,
-	stripUrl
+	stripUrl,
+	isMobileViewport
 } from './helpers';
 
 /** Types */
@@ -258,12 +259,12 @@ eventHooks.listen(window, 'resize', 'windowResize', debounce((): void =>
 	log.debug('layout', 'Window resized');
 
 	/** Get mobile status */
-	const isMobile = Modernizr.mq('(max-width: 768px)');
+	const isMobile = isMobileViewport();
 
 	if(config.get('mobile') !== isMobile)
 	{
 		/** Update mobile status */
-		config.set('mobile', Modernizr.mq('(max-width: 768px)'));
+		config.set('mobile', isMobile);
 
 		log.info('layout', `Switched to ${isMobile ? 'mobile' : 'desktop'} view`);
 	}

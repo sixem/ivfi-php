@@ -108,6 +108,19 @@ final class OutputEncodingTest extends TestCase
         }
     }
 
+    public function testThemeDirectoryNamesAreMatchedLiterally(): void
+    {
+        foreach (['themes', 'themes/C++', 'themes/Broken ('] as $directory) {
+            $this->fixture($directory);
+        }
+        $this->fixture('themes/C++/C++.css', 'body { color: white; }');
+        $this->fixture('themes/Broken (/index.css', 'body { color: black; }');
+        $page = $this->render(config: ['style' => ['themes' => ['path' => '/themes/']]]);
+        $config = json_decode($page->evaluate('string(//script[@id="__IVFI_DATA__"])'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('/themes/C++/C++.css', $config['style']['themes']['pool']['c++']['path'] ?? null);
+        self::assertSame('/themes/Broken (/index.css', $config['style']['themes']['pool']['broken (']['path'] ?? null);
+    }
+
     public function testFileAndDirectoryNamesStayTextAndAttributeValues(): void
     {
         $name = 'café & " onmouseover="probe" \' <x-probe>';

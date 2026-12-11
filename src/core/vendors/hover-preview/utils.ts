@@ -1,5 +1,6 @@
 import { loadImage as loadDecodedImage, releaseMedia } from '../../helpers/media';
 import { clearPreviewVolumeIndicator, createPreviewVolumeIndicator, fitPreviewVolumeIndicator } from '../../helpers/previewUtils';
+import { encodeUrl } from '../../helpers/stringUtils';
 
 function getLeft(left, eWidth, offsetX)
 {
@@ -122,9 +123,9 @@ export function createContainer()
 	return container;
 }
 
-function encodeUrl(input)
+function encodeSource(input)
 {
-	return this.options.encodeAll ? input.replace('#', '%23').replace('?', '%3F') : encodeURI(input);
+	return encodeUrl(input, this.options.encodeAll);
 }
 
 function isAudible(video)
@@ -165,7 +166,7 @@ export function loadImage(src, callback)
 	const id = this.id;
 	const controller = new AbortController();
 	this.loadController = controller;
-	loadDecodedImage(encodeUrl.call(this, src), controller.signal).then(image =>
+	loadDecodedImage(encodeSource.call(this, src), controller.signal).then(image =>
 	{
 		if(!this.active || id !== this.id)
 		{
@@ -237,6 +238,6 @@ export function loadVideo(src, callback)
 		source.removeEventListener('error', error);
 	};
 	source.type = 'video/' + (this.data.extension === 'mov' ? 'mp4' : (this.data.extension === 'ogv' ? 'ogg' : this.data.extension));
-	source.src = encodeUrl.call(this, src);
+	source.src = encodeSource.call(this, src);
 	video.load();
 }
