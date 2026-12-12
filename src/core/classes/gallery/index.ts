@@ -670,20 +670,18 @@ export default class galleryClass
 			max: number | null = null
 		): boolean =>
 		{
-			if(update)
+			/* A given item always replaces the cached one; callers without one (media finished loading) use the cache */
+			if(item !== null && index !== null && max !== null)
 			{
-				if(Array.isArray(this.apply.cache.info))
-				{
-					[item, index, max] = this.apply.cache.info;
-				} else if(item === null || index === null || max === null)
-				{
-					return false;
-				}
-			} else {
 				this.apply.cache.info = [item, index, max];
-
+			} else if(Array.isArray(this.apply.cache.info))
+			{
+				[item, index, max] = this.apply.cache.info;
+			} else {
 				return false;
 			}
+
+			if(!update) return false;
 
 			const download: HTMLElement = this.container.querySelector(
 				'.galleryBar > .galleryBarRight > a.download'

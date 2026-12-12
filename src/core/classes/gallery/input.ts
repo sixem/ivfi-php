@@ -13,6 +13,28 @@ import { Keys } from '../../constant';
 /** Types */
 import type galleryClass from './index';
 
+/** Approximate height of the native video control bar (seek bar and buttons), in px */
+const VIDEO_CONTROLS_HEIGHT = 48;
+
+/**
+ * Whether a swipe began on a media control, where a quick drag means seeking or
+ * changing volume rather than navigating (e.g. the audio card sliders, or the
+ * native control bar along the bottom of a video, which lives inside the element)
+ */
+const swipeStartedOnControl = (e: SwipeEvent): boolean =>
+{
+	const target = e.target as HTMLElement;
+
+	if(target.closest('input, button, select, textarea, a')) return true;
+
+	if(target instanceof HTMLVideoElement && target.controls)
+	{
+		return e.detail.yStart >= target.getBoundingClientRect().bottom - VIDEO_CONTROLS_HEIGHT;
+	}
+
+	return false;
+};
+
 /**
  * Handles keypresses
  */
@@ -173,6 +195,8 @@ export const bindGalleryInput = (gallery: galleryClass): void =>
 		/* Handle swipe events */
 		swipeTarget.addEventListener('swiped', (e: SwipeEvent) =>
 		{
+			if(swipeStartedOnControl(e)) return;
+
 			clearTimeout(swipeTimeout);
 
 			if(!swipeBreak)

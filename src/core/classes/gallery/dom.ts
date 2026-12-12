@@ -176,29 +176,7 @@ export const createGalleryDom = (gallery: galleryClass): void =>
 		});
 	}
 
-	/* Create mobile navigation (left & right) */
-	if(gallery.options.mobile === true)
-	{
-		const navigateLeft: HTMLElement = DOM.new('div', {
-			'class': 'screenNavigate navigateLeft',
-			'data-action': 'previous'
-		});
-
-		const navigateRight: HTMLElement = DOM.new('div', {
-			'class': 'screenNavigate navigateRight',
-			'data-action': 'next'
-		});
-
-		const leftIcon = DOM.new('span');
-		const rightIcon = DOM.new('span');
-		leftIcon.append(createIcon('arrow-left'));
-		rightIcon.append(createIcon('arrow-left'));
-		navigateLeft.append(leftIcon);
-		navigateRight.append(rightIcon);
-
-		content.append(navigateRight, navigateLeft);
-	}
-
+	/* On mobile, navigation is swipe-only (see bindGalleryInput) */
 	media.append(DOM.new('div', {
 		class: 'wrapper' + (gallery.options.fitContent ? ' fill': '')
 	}));

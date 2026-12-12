@@ -4,19 +4,28 @@
 
 $toolbar-height: var(--topbar-height, #{map.get(variables.$gallery, "height-top-bar")});
 
+/* Visible viewport height: 100dvh excludes mobile browser bars, 100vh is the fallback (set on .rootGallery) */
+$viewport-height: var(--gallery-height, 100vh);
+
 html[gallery-is-visible] > div:not(.rootGallery, script, noscript, style) {
   pointer-events: none;
   user-select: none;
 }
 
 html > body > .rootGallery {
+  --gallery-height: 100vh;
+
+  @supports (height: 100dvh) {
+    --gallery-height: 100dvh;
+  }
+
   color: variables.$text-color;
   position: fixed;
   top: 0;
   left: 0;
   width: 100%;
-  height: 100vh;
-  max-height: 100vh;
+  height: $viewport-height;
+  max-height: $viewport-height;
   max-width: 100vw;
   z-index: 1000;
   background-color: map.get(variables.$gallery, "color-background-overlay");
@@ -154,7 +163,7 @@ html > body > .rootGallery {
       position: relative;
       overflow: hidden;
       width: 100vw;
-      height: calc(100vh - $toolbar-height);
+      height: calc($viewport-height - $toolbar-height);
       transition: grid-template-columns 360ms cubic-bezier(0.22, 1, 0.36, 1);
 
       &.reversed {
@@ -279,14 +288,6 @@ html > body > .rootGallery {
         color: map.get(variables.$gallery, "color-list-item-hover");
       }
 
-      > div.screenNavigate {
-        display: none;
-
-        > span {
-          pointer-events: none;
-        }
-      }
-
       > div.media {
         display: flex;
         align-items: center;
@@ -382,7 +383,7 @@ html > body > .rootGallery {
         left: 10px;
       }
 
-      max-height: calc(100vh - $toolbar-height);
+      max-height: calc($viewport-height - $toolbar-height);
 
       > .media > .wrapper {
         width: 100%;
@@ -401,17 +402,17 @@ html > body > .rootGallery {
         > .cover,
         > .cover > img,
         > .cover > video {
-          max-height: calc(100vh - $toolbar-height);
+          max-height: calc($viewport-height - $toolbar-height);
         }
 
-        max-height: calc(100vh - $toolbar-height);
+        max-height: calc($viewport-height - $toolbar-height);
 
         > .cover {
           position: relative;
         }
 
         &.fill {
-          height: calc(100vh - $toolbar-height);
+          height: calc($viewport-height - $toolbar-height);
 
           > .cover {
             height: 100%;
@@ -466,8 +467,8 @@ html > body > .rootGallery {
         overflow: hidden scroll;
         position: relative;
         scrollbar-color: #222 #000;
-        height: calc(100vh - $toolbar-height);
-        max-height: calc(100vh - $toolbar-height);
+        height: calc($viewport-height - $toolbar-height);
+        max-height: calc($viewport-height - $toolbar-height);
 
         > table > tbody > tr {
           @include mixins.fonting(
