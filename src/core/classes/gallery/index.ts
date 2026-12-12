@@ -1,31 +1,29 @@
 /** Vendors */
-import cookies from 'js-cookie';
-import { SwipeEvent } from '../../vendors/swiped-events';
 import { formatDate } from '../../vendors/date/date';
 /** Config */
-import data from '../../config/data';
 import { config, user } from '../../config/config';
 /** Modules */
 import { log } from '../../modules/logger';
 import { eventHooks } from '../../modules/event-hooks';
-import { createOverlayScrollbar } from '../../modules/scrollbar';
 import { onPageReplace } from '../../modules/lifecycle';
-import { loadImage, playVideo, releaseMedia } from '../../helpers/media';
-import { createContextMenu } from '../../modules/context-menu';
+import { playVideo } from '../../helpers/media';
 import { createTooltip } from '../../modules/tooltip';
-import { showFileContextMenu, notifyDownloadStarted } from '../../modules/file-actions';
+import { createContextMenu } from '../../modules/context-menu';
 import { createIcon } from '../../icons';
-import { AudioCard } from '../../components/audio/card';
-import { getAudioVolume, saveAudioVolume } from '../../helpers/audioVolume';
 /** Classes */
 import optimizeClass from './../optimize';
+/** Gallery parts */
+import { GalleryMedia, GalleryMediaHost } from './media';
+import { populateTable, isScrolledIntoView, bindListResize } from './list';
+import { bindGalleryInput } from './input';
+import { createGalleryDom } from './dom';
 /** Helpers */
 import { DOM, debounce } from '../../helpers';
 /** Stylesheet */
 import '../../../css/gallery.scss';
 
 /** Constants */
-import { Keys, CookieKey } from '../../constant';
+import { Keys } from '../../constant';
 
 /** Types */
 import {
@@ -39,19 +37,25 @@ import {
 	HTMLElementExtend
 } from '../../types';
 
+/**
+ * Media gallery
+ *
+ * Members without `private` are shared with the gallery modules
+ * (media, list, input and dom) in this directory.
+ */
 export default class galleryClass
 {
-	private isVisible: null | boolean;
+	isVisible: null | boolean;
 
-	private container: THTMLElement;
+	container: THTMLElement;
 
-	private table: THTMLElement;
+	table: THTMLElement;
 
-	private list: THTMLElement;
+	list: THTMLElement;
 
 	private defaults: object;
 
-	private items: Array<TGalleryTableItem>;
+	items: Array<TGalleryTableItem>;
 
 	private optimize: optimizeClass;
 
@@ -61,19 +65,8 @@ export default class galleryClass
 
 	public options: IGalleryOptions;
 
-	private imageLoad: AbortController = null;
-
-	private pendingVideo: HTMLVideoElement = null;
-
-	private audioCard: AudioCard = null;
-
-	private audioResume: { src: string; time: number } = null;
-
-	private videoCleanup = new Map<HTMLVideoElement, () => void>();
-
-	private mediaRequest = 0;
-
-	private mediaReady = false;
+	/* Media loading and playback for the selected item */
+	media = new GalleryMedia(this.createMediaHost());
 
 	constructor(items: Array<TGalleryTableItem>, options: object = {})
 	{
@@ -96,17 +89,57 @@ export default class galleryClass
 
 		onPageReplace(() =>
 		{
-			this.cancelMediaLoad();
+			this.media.dispose();
 			this.optimize?.destroy();
-			this.audioCard?.dispose();
-			for(const video of this.videoCleanup.keys()) this.disposeVideo(video);
-			this.container?.querySelectorAll('img').forEach(image => releaseMedia(image));
 		});
 
 		/* Initiate */
 		this.init(items);
 
 		return this;
+	}
+
+	/**
+	 * The view of this gallery that `GalleryMedia` works through
+	 *
+	 * A prototype method (not an arrow field), so it exists when the `media` field is initialized.
+	 */
+	private createMediaHost(): GalleryMediaHost
+	{
+		const gallery = this;
+		return {
+			get container() { return gallery.container; },
+			get visible() { return !!gallery.isVisible; },
+			get options() { return gallery.options; },
+			get selected() { return gallery.data.selected; },
+			get volume() { return gallery.options.volume; },
+			set volume(volume: number)
+			{
+				gallery.options.volume = volume;
+				eventHooks.trigger('galleryVolumeChange', volume);
+			},
+			item: index => gallery.items[index],
+			takeContinueTime: src =>
+			{
+				const saved = gallery.options.continue.video;
+				if(saved?.src !== src) return null;
+				gallery.options.continue.video = null;
+				return saved.time;
+			},
+			clearContinueTime: () => { gallery.options.continue.video = null; },
+			setBusy: busy => { gallery.busy(busy); },
+			applyDimensions: (index, dimensions) =>
+			{
+				if(dimensions) gallery.items[index].dimensions = dimensions;
+				gallery.apply.itemDimensions(index);
+			},
+			fitListWidth: wrapper => gallery.update.listWidth(wrapper),
+			itemShown: type =>
+			{
+				gallery.apply.itemInfo(true);
+				gallery.data.selected.type = type;
+			}
+		};
 	}
 
 	private setDefaults = (): object =>
@@ -161,7 +194,7 @@ export default class galleryClass
 		this.defaults = data;
 
 		return this.defaults;
-	}
+	};
 
 	/**
 	 * Initiates the class
@@ -226,58 +259,8 @@ export default class galleryClass
 			this.useOptimzer(this.table);
 		}
 
-	}
+	};
 
-	private disposeVideo = (video: HTMLVideoElement): void =>
-	{
-		this.videoCleanup.get(video)?.();
-		this.videoCleanup.delete(video);
-		if(this.pendingVideo === video) this.pendingVideo = null;
-		releaseMedia(video);
-	}
-
-	private hasVideoPreview = (index: number): boolean =>
-	{
-		const preview = data.preview.data;
-		return preview?.element instanceof HTMLVideoElement
-			&& preview.src === this.items[index ?? this.data.selected.index]?.url
-			&& preview.element.readyState >= 2 && !preview.element.error && preview.element.isConnected;
-	}
-
-	private hasAudioPreview = (index: number): boolean =>
-		!!data.preview.hasAudio?.(this.items[index ?? this.data.selected.index]?.url);
-
-	private cancelMediaLoad = (): void =>
-	{
-		this.mediaRequest++;
-		this.imageLoad?.abort();
-		this.imageLoad = null;
-		if(this.pendingVideo) this.disposeVideo(this.pendingVideo);
-	}
-
-	private loadImage = async (src: string) =>
-	{
-		const controller = new AbortController();
-		this.imageLoad = controller;
-		try
-		{
-			const img = await loadImage(src, controller.signal);
-			return {
-				src, img, cancelled: false,
-				dimensions: { width: img.naturalWidth, height: img.naturalHeight }
-			};
-		} catch(error)
-		{
-			if(error instanceof DOMException && error.name === 'AbortError')
-			{
-				return { src, img: null, dimensions: null, cancelled: true };
-			}
-			throw error;
-		} finally
-		{
-			if(this.imageLoad === controller) this.imageLoad = null;
-		}
-	}
 
 	/**
 	 * Checks if an element has a scrollbar
@@ -296,7 +279,8 @@ export default class galleryClass
 		}, height);
 
 		return height > window.innerHeight;
-	}
+	};
+
 
 	/**
 	 * Gets the width of the scrollbar
@@ -329,7 +313,7 @@ export default class galleryClass
 		outer.parentNode.removeChild(outer);
 
 		return scrollbarWidth;
-	}
+	};
 
 	/**
 	 * Limits the body (hides overflow etc.)
@@ -378,7 +362,7 @@ export default class galleryClass
 				'padding-right': 'unset'
 			});
 		}
-	}
+	};
 
 	/**
 	 * Checks for an active gallery DOM element
@@ -388,7 +372,7 @@ export default class galleryClass
 		this.container = document.body.querySelector(':scope > div.rootGallery');
 
 		return this.container ? true: false;
-	}
+	};
 
 	/**
 	 * Shows or hides the gallery
@@ -401,7 +385,7 @@ export default class galleryClass
 
 			this.data.selected.index = null;
 			this.items = items;
-			this.populateTable(this.items);
+			populateTable(this, this.items);
 		}
 
 		if(bool === true)
@@ -409,14 +393,14 @@ export default class galleryClass
 			index = index ?? this.data.selected.index ?? Math.min(this.options.start, this.items.length - 1);
 			this.bind().style.display = 'block';
 
-			if(index !== this.data.selected.index || !this.mediaReady || this.hasVideoPreview(index) || this.hasAudioPreview(index))
+			if(index !== this.data.selected.index || !this.media.ready || this.media.hasVideoPreview(index) || this.media.hasAudioPreview(index))
 			{
-				const elements: NodeList = this.container.querySelectorAll(
+				const elements = this.container.querySelectorAll<HTMLElement>(
 					':scope > div.galleryContent > div.media > div.wrapper img, \
 					:scope > div.galleryContent > div.media > div.wrapper video'
 				);
 
-				elements.forEach((element: HTMLElement) =>
+				elements.forEach(element =>
 				{
 					element.style.display = 'none';
 				});
@@ -429,15 +413,9 @@ export default class galleryClass
 				}
 			}
 		} else {
-			this.cancelMediaLoad();
+			this.media.cancelMediaLoad();
 			this.container.querySelectorAll('video').forEach(video => video.pause());
-			if(this.audioCard)
-			{
-				this.audioResume = { src: this.data.selected.src, time: this.audioCard.media.currentTime };
-				this.audioCard.dispose();
-				this.audioCard = null;
-				this.mediaReady = false;
-			}
+			this.media.suspendAudio();
 			this.busy(false);
 			this.unbind();
 			this.container.style.display = 'none';
@@ -451,25 +429,17 @@ export default class galleryClass
 
 		if(video)
 		{
-			if(bool === true && this.mediaReady &&
+			if(bool === true && this.media.ready &&
 				video.style.display !== 'none')
 			{
-				let sourceMatch = false;
-
-				if(this.options.continue.video &&
-					Object.prototype.hasOwnProperty.call(this.options.continue.video, 'src'))
-				{
-					sourceMatch = video.querySelector('source').getAttribute('src') === this.options.continue.video.src;
-				}
-
-				if(this.options.continue.video && sourceMatch)
+				if(this.options.continue.video?.src === this.data.selected.src)
 				{
 					video.currentTime = this.options.continue.video.time;
 					this.options.continue.video = null;
 				}
 
 				video.muted = false;
-				this.video.setVolume(video, this.video.getVolume());
+				this.media.video.setVolume(video, this.media.video.getVolume());
 				if(this.options.autoplay) void playVideo(video);
 				else video.pause();
 			} else if(bool === false)
@@ -499,12 +469,12 @@ export default class galleryClass
 
 			this.optimize.attemptRefresh();
 		}
-	}
+	};
 
 	/**
 	 * Sets the busy state (while loading images/videos)
 	 */
-	private busy = (bool?: boolean): boolean =>
+	busy = (bool?: boolean): boolean =>
 	{
 		if(bool === true || bool === false)
 		{
@@ -525,7 +495,7 @@ export default class galleryClass
 		}
 
 		return this.data.busy;
-	}
+	};
 
 	/**
 	 * Enables the optimizer (performance mode) on the gallery list
@@ -558,7 +528,6 @@ export default class galleryClass
 			scope: table
 		};
 
-		data.layer.gallery = page;
 
 		/* Update function (called on scroll, resize etc.) */
 		page.update = () =>
@@ -603,36 +572,8 @@ export default class galleryClass
 		});
 
 		return this.optimize;
-	}
+	};
 
-	/**
-	 * Populates the gallery table
-	 */
-	private populateTable = (items: Array<TGalleryTableItem>, table?: HTMLElement): HTMLElement =>
-	{
-		log.debug('gallery', `Populating list with ${items.length} items`);
-
-		table = table || this.container.querySelector(
-			'div.galleryContent > div.list > table'
-		);
-
-		const buffer: Array<string> = [];
-
-		for(let i = 0; i <= items.length - 1; i++)
-		{
-			const row = DOM.new('tr');
-			row.appendChild(DOM.new('td', { text: items[i].name }));
-			buffer[i] = row.outerHTML;
-		}
-
-		/* Set directly all at once instead of appending (faster .. ? probably?) */
-		table.innerHTML = (buffer.join(''));
-
-		this.list = this.container.querySelector('div.galleryContent > div.list');
-		this.table = table;
-
-		return table;
-	}
 
 	/**
 	 * Updating functions
@@ -680,67 +621,13 @@ export default class galleryClass
 
 			wrapper.style.setProperty('--width-list', `${width}px`);
 		}
-	}
+	};
 
-	/**
-	 * Constructs reverse search URLs
-	 */
-	private getReverseOptions = (url: string): object =>
-	{
-		url = encodeURIComponent(new URL(url, document.baseURI).href);
-
-		const reverseObj = {};
-
-		Object.keys(data.text.reverseSearch).forEach((key: string) =>
-		{
-			reverseObj[key] = data.text.reverseSearch[key].replace('{URL}', url);
-		});
-
-		return reverseObj;
-	}
-
-	/**
-	 * Adds image reverse search options
-	 */
-	private reverse = (cover: HTMLElement): void | boolean =>
-	{
-		if(!this.options.reverseOptions)
-		{
-			return false;
-		}
-
-		let container: HTMLElement = this.container.querySelector(
-			':scope > div.galleryContent > div.media .reverse'
-		);
-
-		if(!container)
-		{
-			const reverse: HTMLDivElement = DOM.new('div', {
-				class: 'reverse'
-			}) as HTMLDivElement;
-
-			cover.prepend(reverse);
-			container = reverse;
-		}
-
-		const options: object = this.getReverseOptions(this.data.selected.src);
-
-		container.innerHTML = Object.keys(options).map((site: string) =>
-		{
-			return DOM.new('a', {
-				class: 'reverse-link', target: '_blank', href: options[site], text: site
-			}).outerHTML;
-		}).join('');
-
-		this.container.querySelector(
-			':scope > div.galleryContent > div.media > div.wrapper > div.cover'
-		).append(container);
-	}
 
 	/**
 	 * Apply functions
 	 */
-	private apply = {
+	apply = {
 		cache: {
 			info: null
 		},
@@ -792,20 +679,18 @@ export default class galleryClass
 			max: number | null = null
 		): boolean =>
 		{
-			if(update)
+			/* A given item always replaces the cached one; callers without one (media finished loading) use the cache */
+			if(item !== null && index !== null && max !== null)
 			{
-				if(Array.isArray(this.apply.cache.info))
-				{
-					[item, index, max] = this.apply.cache.info;
-				} else if(item === null || index === null || max === null)
-				{
-					return false;
-				}
-			} else {
 				this.apply.cache.info = [item, index, max];
-
+			} else if(Array.isArray(this.apply.cache.info))
+			{
+				[item, index, max] = this.apply.cache.info;
+			} else {
 				return false;
 			}
+
+			if(!update) return false;
 
 			const download: HTMLElement = this.container.querySelector(
 				'.galleryBar > .galleryBarRight > a.download'
@@ -840,26 +725,8 @@ export default class galleryClass
 
 			return true;
 		}
-	}
+	};
 
-	/* Checks if a list item is scrolled into view */
-	private isScrolledIntoView = (container: HTMLElement, element: HTMLElement): boolean =>
-	{
-		const parent = {
-			scrolled: container.scrollTop,
-			height: container.offsetHeight
-		};
-
-		const child = {
-			offset: element.offsetTop,
-			height: (element.children[0] as HTMLElement).offsetHeight
-		};
-
-		log.debug('gallery', 'Checking item visibility', { parent, child });
-
-		return child.offset >= parent.scrolled &&
-			(child.offset + child.height) <= (parent.scrolled + parent.height);
-	}
 
 	/**
 	 * Calculates the navigational index
@@ -884,234 +751,13 @@ export default class galleryClass
 		}
 
 		return adjusted;
-	}
+	};
 
-	/**
-	 * Video functions
-	 */
-	private video = {
-		/* Creates a video element */
-		create: (): [HTMLVideoElement, HTMLSourceElement] =>
-		{
-			const video: HTMLVideoElement = DOM.new('video', {
-				controls: '',
-				preload: 'auto',
-				loop: ''
-			}) as HTMLVideoElement;
-
-			const source: HTMLSourceElement = DOM.new('source') as HTMLSourceElement;
-
-			video.append(source);
-
-			this.video.setVolume(video, this.video.getVolume());
-
-			return [video, source];
-		},
-		/* Volume getter */
-		getVolume: (): number =>
-		{
-			let volume = parseFloat(String(this.options.volume));
-
-			volume = (isNaN(volume) || volume < 0 || volume > 1) ? 0: volume;
-
-			return volume;
-		},
-		/* Volume setter */
-		setVolume: (video: HTMLVideoElement, i: number): number =>
-		{
-			if(i > 0)
-			{
-				video.volume = i >= 1 ? 1.0: i;
-			} else {
-				video.muted = true;
-			}
-
-			return i;
-		},
-		/* Video seeker */
-		seek: (i: number): void | boolean =>
-		{
-			const video: HTMLVideoElement = this.container.querySelector(
-				':scope > div.galleryContent > div.media > div.wrapper video'
-			);
-
-			if(video)
-			{
-				const current = Math.round(video.currentTime), duration = Math.round(video.duration);
-
-				if(i > 0)
-				{
-					if((current + i) > duration)
-					{
-						return true;
-					} else {
-						video.currentTime = current + i;
-					}
-				} else if(i < 0)
-				{
-					if((current + i) < 0)
-					{
-						return true;
-					} else {
-						video.currentTime = current + i;
-					}
-				}
-
-				return false;
-			}
-		}
-	}
-
-	/**
-	 * Keeps the previous media visible until its replacement is ready.
-	 */
-	private showItem = (
-		type: number,
-		element: HTMLVideoElement | HTMLImageElement,
-		src: string,
-		index: number,
-		dimensions?: { width: number; height: number }
-	): void =>
-	{
-		const wrapper = this.container.querySelector(':scope > div.galleryContent > div.media > div.wrapper') as HTMLElement;
-		const cover = wrapper.querySelector(':scope > .cover') as HTMLElement;
-		const commit = () =>
-		{
-			wrapper.querySelectorAll(':scope > div:not(.cover)').forEach(element => element.remove());
-			this.apply.itemInfo(true);
-			this.data.selected.type = type;
-			this.mediaReady = true;
-			wrapper.style.display = '';
-			this.busy(false);
-		};
-
-		if(type === 0)
-		{
-			const image = element as HTMLImageElement;
-			const imageCover = cover || DOM.new('div', { class: 'cover' });
-			const previous = imageCover.querySelector('img');
-			if(!cover) wrapper.prepend(imageCover);
-			this.items[index].dimensions = dimensions;
-			this.apply.itemDimensions(index);
-			if(this.options.sharpen) image.setAttribute('sharpened', '');
-			if(this.options.fitContent)
-			{
-				const height = `calc(calc(100vw - var(--width-list)) / ${(dimensions.width / dimensions.height).toFixed(4)})`;
-				this.update.listWidth(wrapper);
-				DOM.style.set(image, { width: 'auto', height });
-				DOM.style.set(imageCover, { height });
-			}
-
-			image.style.display = 'inline-block';
-			if(previous) previous.replaceWith(image);
-			else imageCover.prepend(image);
-			imageCover.style.display = '';
-			if(previous) releaseMedia(previous);
-			wrapper.querySelectorAll('video').forEach(video => this.disposeVideo(video));
-			commit();
-			return;
-		}
-
-		const video = element as HTMLVideoElement;
-		const source = video.querySelector('source');
-		const reused = !!video.currentSrc && video.readyState >= 2;
-		if(reused)
-		{
-			this.options.continue.video = null;
-			video.controls = true;
-			video.preload = 'auto';
-			video.autoplay = false;
-			video.muted = false;
-			this.video.setVolume(video, this.video.getVolume());
-			video.style.removeProperty('max-width');
-			video.style.removeProperty('max-height');
-			video.style.removeProperty('visibility');
-			if(!this.options.autoplay) video.pause();
-		}
-		const request = this.mediaRequest;
-		const current = () => request === this.mediaRequest && src === this.data.selected.src;
-		const readyEvents = ['canplay', 'canplaythrough', 'playing', 'seeked'];
-		let loaded = false;
-		const metadata = () =>
-		{
-			if(current() && this.options.continue.video?.src === src)
-			{
-				video.currentTime = this.options.continue.video.time;
-				this.options.continue.video = null;
-			}
-		};
-		const ready = () =>
-		{
-			if(!current() || loaded || video.seeking || video.readyState < 2) return;
-			loaded = true;
-			this.pendingVideo = null;
-			clearReady();
-			const dimensions = { width: video.videoWidth, height: video.videoHeight };
-			this.items[index].dimensions = dimensions;
-			this.apply.itemDimensions(index);
-			if(this.options.fitContent)
-			{
-				this.update.listWidth(wrapper);
-				DOM.style.set(video, {
-					width: 'auto',
-					height: `calc(calc(100vw - var(--width-list)) / ${(dimensions.width / dimensions.height).toFixed(4)})`
-				});
-			}
-			video.style.display = 'inline-block';
-			if(cover) cover.style.display = 'none';
-			wrapper.querySelectorAll('video').forEach(previous =>
-			{
-				if(previous !== video) this.disposeVideo(previous);
-			});
-			commit();
-			if(this.isVisible && this.options.autoplay) void playVideo(video);
-		};
-		const clearReady = () =>
-		{
-			video.removeEventListener('loadedmetadata', metadata);
-			readyEvents.forEach(event => video.removeEventListener(event, ready));
-		};
-		const error = (event: Event) =>
-		{
-			if(current() || (this.mediaReady && src === this.data.selected.src))
-			{
-				log.error('gallery', 'Failed to load video', src, event);
-				this.mediaReady = false;
-				this.busy(false);
-			}
-			this.disposeVideo(video);
-		};
-		const volumeChange = () =>
-		{
-			if(src !== this.data.selected.src) return;
-			this.options.volume = video.muted ? 0 : parseFloat(video.volume.toFixed(2));
-			eventHooks.trigger('galleryVolumeChange', this.options.volume);
-		};
-		this.videoCleanup.set(video, () =>
-		{
-			clearReady();
-			video.removeEventListener('error', error);
-			source.removeEventListener('error', error);
-			video.removeEventListener('volumechange', volumeChange);
-		});
-		this.pendingVideo = video;
-		video.addEventListener('loadedmetadata', metadata);
-		readyEvents.forEach(event => video.addEventListener(event, ready));
-		video.addEventListener('error', error);
-		source.addEventListener('error', error);
-		video.addEventListener('volumechange', volumeChange);
-		if(reused) ready();
-		else
-		{
-			source.src = src;
-			video.load();
-		}
-	}
 
 	/**
 	 * Navigates the gallery
 	 */
-	private navigate = (index: number, step: number = null): boolean | void =>
+	navigate = (index: number, step: number = null): boolean | void =>
 	{
 		log.debug('gallery', 'Navigation requested', { index, step, busy: this.busy() });
 
@@ -1130,17 +776,14 @@ export default class galleryClass
 			index = this.calculateIndex(index, step, max);
 		}
 
-		if(this.data.selected.index === index && (this.mediaReady || this.imageLoad || this.pendingVideo)
-			&& !this.hasVideoPreview(index) && !this.hasAudioPreview(index))
+		if(this.data.selected.index === index && this.media.active
+			&& !this.media.hasVideoPreview(index) && !this.media.hasAudioPreview(index))
 		{
 			return false;
 		}
 
-		this.cancelMediaLoad();
-		this.mediaReady = false;
-		this.audioCard?.dispose();
-		this.audioCard = null;
-		const request = this.mediaRequest;
+		const item = this.items[index];
+		const { request, audioStartTime } = this.media.begin(item.url);
 
 		const contentContainer: HTMLElement = this.container.querySelector(':scope > div.galleryContent');
 
@@ -1152,11 +795,6 @@ export default class galleryClass
 		const list: HTMLElement = contentContainer.querySelector(':scope > div.list'),
 			table: HTMLElement = list.querySelector('table'),
 			element: HTMLElementExtend = table.querySelector(`tr:nth-child(${index + 1})`);
-
-		const item = this.items[index];
-
-		const audioStartTime = this.audioResume?.src === item.url ? this.audioResume.time : 0;
-		this.audioResume = null;
 
 		contentContainer.querySelectorAll('video').forEach(video => video.pause());
 		this.data.selected.index = index;
@@ -1191,7 +829,7 @@ export default class galleryClass
 		}
 
 		/* Use default `scrollto` if item is out of view */
-		if(!hasScrolled && !this.isScrolledIntoView(list, element))
+		if(!hasScrolled && !isScrolledIntoView(list, element))
 		{
 			list.scrollTo(0, element.offsetTop);
 		}
@@ -1202,159 +840,15 @@ export default class galleryClass
 			index, image, video
 		});
 
-		/* If selected item is an image */
-		if(item.type === 'image')
-		{
-			/* Set busy state */
-			this.busy(true);
 
-			/* Await image loading */
-			this.loadImage(item.url).then(({ src, img, dimensions, cancelled }) =>
-			{
-				if(cancelled) return;
-				if(request !== this.mediaRequest || this.data.selected.src !== src)
-				{
-					releaseMedia(img);
-					return;
-				}
-				this.showItem(0, img, src, index, dimensions);
-				if(this.options.reverseOptions) this.reverse(img.parentElement);
-			}).catch((error: unknown) =>
-			{
-				if(request !== this.mediaRequest) return;
-				/* Image could not be loaded */
-				log.error('gallery', 'Failed to load image', item.url, error);
+		return this.media.load(index, item, audioStartTime, request);
+	};
 
-				this.busy(false);
-				this.data.selected.index = index;
-
-				this.container.querySelectorAll(':scope > div.galleryContent > div.media > div.wrapper img, \
-					:scope > div.galleryContent > div.media > div.wrapper video').forEach((element: HTMLElement) =>
-				{
-					if(element instanceof HTMLVideoElement) this.disposeVideo(element);
-					else element.style.display = 'none';
-				});
-
-				if(this.container.querySelector(
-					':scope > div.galleryContent > div.media > div.wrapper > div:not(.cover)'
-				)) {
-					this.container.querySelector(
-						':scope > div.galleryContent > div.media > div.wrapper > div:not(.cover)'
-					).remove();
-				}
-
-				const imageError: HTMLElement = DOM.new('div', {
-					class: 'error'
-				});
-
-				imageError.innerHTML = 'Error: Image could not be displayed.';
-
-				this.container.querySelector('.media .wrapper').append(imageError);
-			});
-
-			return true;
-		}
-
-		if(item.type === 'audio')
-		{
-			const wrapper = this.container.querySelector('.media > .wrapper') as HTMLElement;
-			wrapper.querySelectorAll(':scope > div:not(.cover)').forEach(element => element.remove());
-			const cover = wrapper.querySelector<HTMLElement>(':scope > .cover');
-			if(cover) cover.style.display = 'none';
-			wrapper.querySelectorAll('video').forEach(video => this.disposeVideo(video));
-			const card = data.preview.takeAudio?.(item.url, wrapper) || new AudioCard({
-				src: new URL(item.url, document.baseURI).href, name: item.name,
-				volume: getAudioVolume(), startTime: audioStartTime, bytes: item.bytes
-			});
-			card.setGallery();
-			if(this.options.autoplay) void card.play(true);
-			else card.pause();
-			this.audioCard = card;
-			saveAudioVolume(card.media.muted ? 0 : card.media.volume);
-			if(card.element.parentElement !== wrapper) wrapper.append(card.element);
-			card.onVolumeChange = saveAudioVolume;
-			this.data.selected.type = 2;
-			this.mediaReady = true;
-			wrapper.style.display = '';
-			this.apply.itemInfo(true);
-			this.apply.itemDimensions(index);
-			this.busy(false);
-			return true;
-		}
-
-		/* If selected item is a video */
-		if(item.type === 'video')
-		{
-			/* Set busy state */
-			this.busy(true);
-
-			const wrapper = this.container.querySelector(':scope > div.galleryContent > div.media > div.wrapper') as HTMLElement;
-			const nextVideo = data.preview.takeVideo?.(item.url, wrapper) || this.video.create()[0];
-			nextVideo.style.display = 'none';
-			if(nextVideo.parentElement !== wrapper) wrapper.append(nextVideo);
-			this.showItem(1, nextVideo, item.url, index);
-
-			return true;
-		}
-	}
-
-	/**
-	 * Handles keypresses
-	 */
-	private handleKey = (key: string, callback: (prevent: boolean) => void) =>
-	{
-		log.debug('gallery', 'Keyboard input', key);
-
-		if(key === Keys.escape)
-		{
-			/* Close gallery on `escape` */
-			this.show(false);
-		} else if(key === Keys.arrowDown
-			|| key === Keys.pageDown
-			|| key === Keys.arrowRight)
-		{
-			if(key === Keys.arrowRight && this.audioCard)
-			{
-				this.audioCard.seek(this.audioCard.media.currentTime + 5);
-			} else if(key === Keys.arrowRight && this.mediaReady && this.data.selected.type === 1)
-			{
-				/* Seek (+) video on `arrowRight` (video elements) */
-				if(this.video.seek(5)) this.navigate(null, 1);
-			} else {
-				/* Next gallery item on `arrowRight` (image elements) */
-				this.navigate(null, 1);
-			}
-		} else if(key === Keys.arrowUp
-			|| key === Keys.pageUp
-			|| key === Keys.arrowLeft)
-		{
-			if(key === Keys.arrowLeft && this.audioCard)
-			{
-				this.audioCard.seek(this.audioCard.media.currentTime - 5);
-			} else if(key === Keys.arrowLeft && this.mediaReady && this.data.selected.type === 1)
-			{
-				/* Seek (-) video on `arrowLeft` (video elements) */
-				if(this.video.seek(-5)) this.navigate(null, -1);
-			} else {
-				/* Previous gallery item on `arrowLeft` (image elements) */
-				this.navigate(null, -1);
-			}
-		} else if(key === 'Space' && this.audioCard)
-		{
-			this.audioCard.toggle();
-		} else if(key === Keys.l)
-		{
-			/* Toggle list on `l` */
-			this.toggleList();
-		}
-
-		callback(this.data.keyPrevent.includes(key));
-	}
 
 	/**
 	 * Prepares a listener to be removed on gallery unbind
 	 */
-	private removeOnUnbind = (
+	removeOnUnbind = (
 		selector: HTMLElement,
 		events: Array<string> | string,
 		id: string): void =>
@@ -1362,7 +856,7 @@ export default class galleryClass
 		this.data.boundEvents[id] = {
 			selector, events
 		};
-	}
+	};
 
 	/**
 	 * Unbinds gallery listeners (called on gallery hide)
@@ -1392,20 +886,20 @@ export default class galleryClass
 		this.data.boundEvents = {};
 
 		eventHooks.trigger('galleryUnbound');
-	}
+	};
 
 	/**
 	 * Scrollbreak
 	 */
-	private scrollBreak = (): void =>
+	scrollBreak = (): void =>
 	{
 		this.data.scrollbreak = false;
-	}
+	};
 
 	/**
 	 * Toggles the visibility of the list of items
 	 */
-	private toggleList = (): boolean =>
+	toggleList = (): boolean =>
 	{
 		if(this.options.mobile) return false;
 		const visible = !this.options.list.show;
@@ -1416,7 +910,7 @@ export default class galleryClass
 		this.update.layout();
 
 		return visible;
-	}
+	};
 
 	/**
 	 * Binds listeners (called on create, show etc.)
@@ -1425,525 +919,22 @@ export default class galleryClass
 	{
 		this.unbind();
 
-		eventHooks.listen(this.data.listDrag, 'mousedown', 'galleryListMouseDown', (event: MouseEvent): void =>
-		{
-			if(event.button !== 0) return;
-			event.preventDefault();
-			this.data.listDragged = true;
-			this.list.parentElement.classList.add('list-resizing');
-
-			const windowWidth = window.innerWidth,
-				startX = event.clientX,
-				startWidth = this.data.list.getBoundingClientRect().width,
-				wrapper: HTMLElement = this.container.querySelector(':scope > div.galleryContent > div.media > div.wrapper');
-
-			/* Set cursors and pointer events */
-			DOM.style.set(document.body, {
-				'cursor': 'w-resize'
-			});
-
-			DOM.style.set(wrapper, {
-				'pointer-events': 'none'
-			});
-
-			if(this.list)
-			{
-				DOM.style.set(this.list, {
-					'pointer-events': 'none'
-				});
-			}
-
-			/* Remove `dragged` attribute */
-			if(this.data.listDrag)
-			{
-				this.data.listDrag.setAttribute('dragged', 'true');
-			}
-
-			/* Listens for `mousemove` - this changes the width of the list */
-			eventHooks.listen('body > div.rootGallery', 'mousemove', 'galleryListMouseMove', (event: MouseEvent): void =>
-			{
-				const x = event.clientX;
-
-				if(x < windowWidth)
-				{
-					const width = startWidth + (x - startX) * (this.options.list.reverse ? 1 : -1);
-
-					requestAnimationFrame((): void =>
-					{
-						this.list.parentElement.style.setProperty('--gallery-list-size', `${width}px`);
-					});
-				}
-			}, {
-				onAdd: this.removeOnUnbind
-			});
-		}, {
-			onAdd: this.removeOnUnbind
-		});
-
-		eventHooks.listen('body > div.rootGallery', 'mouseup', 'galleryListMouseUp', (): void =>
-		{
-			if(this.data.listDragged === true)
-			{
-				eventHooks.unlisten('body > div.rootGallery', 'mousemove', 'galleryListMouseMove');
-
-				const wrapper: HTMLElement = this.container.querySelector(
-					':scope > div.galleryContent > div.media > div.wrapper'
-				);
-
-				/* Unset cursors and pointer events */
-				DOM.style.set(document.body, {
-					'cursor': ''
-				});
-
-				DOM.style.set(wrapper, {
-					'pointer-events': 'auto'
-				});
-
-				if(this.list)
-				{
-					DOM.style.set(this.list, {
-						'pointer-events': 'auto'
-					});
-				}
-
-				/* Remove `dragged` attribute */
-				if(this.data.listDrag)
-				{
-					this.data.listDrag.removeAttribute('dragged');
-				}
-
-				const lw = Math.round(this.list.getBoundingClientRect().width);
-				this.list.parentElement.classList.remove('list-resizing');
-
-				log.debug('gallery', `List width saved: ${lw} px`);
-
-				if(lw > 100)
-				{
-					const client = JSON.parse(cookies.get(CookieKey));
-
-					client.gallery.listWidth = lw;
-
-					cookies.set(CookieKey, JSON.stringify(client), {
-						sameSite: 'lax',
-						expires: 365
-					});
-
-					this.update.listWidth(wrapper);
-				}
-
-				this.data.listDragged = false;
-			}
-		}, {
-			onAdd: this.removeOnUnbind
-		});
-
-		/* Add action events */
-		eventHooks.listen('body > div.rootGallery', 'click', 'galleryContainerClick', (event: MouseEvent) =>
-		{
-			const target = event.target as HTMLElement;
-			const download = target.closest<HTMLAnchorElement>('a.download[download][href]');
-			if(download && event.button === 0 && !event.defaultPrevented)
-			{
-				notifyDownloadStarted(download.getAttribute('filename'));
-			}
-
-			const eventTarget = target.closest<HTMLElement>('[data-action]');
-			if(eventTarget)
-			{
-				/* Current action */
-				const action = eventTarget.getAttribute('data-action').toLowerCase();
-			
-				/* Translate action */
-				const translate = {
-					next: ((): void =>
-					{
-						this.navigate(null, 1);
-					}),
-					previous: ((): void =>
-					{
-						this.navigate(null, -1);
-					}),
-					toggle: ((): void =>
-					{
-						this.toggleList();
-					}),
-					close: ((): void =>
-					{
-						this.show(false);
-					})
-				};
-
-				/* Call action if present */
-				if(translate[action])
-				{
-					translate[action]();
-				}
-			}
-		}, {
-			onAdd: this.removeOnUnbind
-		});
-
-		/* List item click listener */
-		eventHooks.listen('body > div.rootGallery > div.galleryContent \
-			> div.list table', 'click', 'listNavigateClick', (event: MouseEvent): void =>
-		{
-			if((event.target as HTMLElement).tagName === 'TD')
-			{
-				this.navigate(DOM.getIndex((event.target as HTMLElement).closest('tr')));
-
-			} else if((event.target as HTMLElement).tagName === 'TR')
-			{
-				this.navigate(DOM.getIndex((event.target as HTMLElement)));
-			}
-		}, {
-			onAdd: this.removeOnUnbind
-		});
-
-		eventHooks.listen(this.table, 'contextmenu', 'galleryListContextMenu', (event: MouseEvent): void =>
-		{
-			const row = (event.target as Element).closest<HTMLElement>('tr');
-			if(!row || row.closest('table') !== this.table) return;
-			const item = this.items[DOM.getIndex(row)];
-			if(!item?.url) return;
-			event.preventDefault();
-			const keyboard = event.clientX === 0 && event.clientY === 0;
-			showFileContextMenu({ name: item.name, url: item.url }, row,
-				keyboard ? null : { x: event.clientX, y: event.clientY }, keyboard);
-		}, {
-			onAdd: this.removeOnUnbind
-		});
-
-		/* Gallery media click listener */
-		eventHooks.listen('body > div.rootGallery > div.galleryContent \
-			> div.media', 'click', 'mediaClick', (event: MouseEvent) =>
-		{
-			if((event.target as Element).closest('.audioCard, .galleryListToggle')) return;
-			/* Hide gallery if media background is clicked */
-			if(!['IMG', 'VIDEO', 'A'].includes((event.target as HTMLElement).tagName))
-			{
-				this.show(false);
-			}
-		}, {
-			onAdd: this.removeOnUnbind
-		});
-
-		/* Used to create a scroll break to avoid accidental multi-swipes */
-		let swipeTimeout: null | number = null;
-		let swipeBreak = false;
-
-		if(this.options.mobile === true)
-		{
-			const swipeTarget = document.querySelector('body > div.rootGallery div.wrapper');
-
-			/* Handle swipe events */
-			swipeTarget.addEventListener('swiped', (e: SwipeEvent) =>
-			{
-				clearTimeout(swipeTimeout);
-
-				if(!swipeBreak)
-				{
-					if(e.detail.dir === 'down' || e.detail.dir === 'right')
-					{
-						/** Navigate forwards */
-						this.navigate(null, -1);
-
-						swipeBreak = true;
-					} else if(e.detail.dir === 'up' || e.detail.dir === 'left')
-					{
-						/** Navigate backwards */
-						this.navigate(null, 1);
-
-						swipeBreak = true;
-					}
-				}
-				
-				/** Effectively locks swiping for 200 ms */
-				swipeTimeout = window.setTimeout(() =>
-				{
-					swipeBreak = false;
-				}, 200);
-			});
-		}
-
-		/* Scroll navigation listener */
-		eventHooks.listen(
-			'body > div.rootGallery  > div.galleryContent > div.media',
-			['scroll', 'DOMMouseScroll', 'mousewheel'], 'galleryScrollNavigate', 
-			(event: WheelEvent): void | boolean =>
-			{
-				if((event.target as Element).closest('.audioCard, .galleryListToggle')) return;
-				if(this.options.scrollInterval > 0 && this.data.scrollbreak === true)
-				{
-					return false;
-				}
-
-				this.navigate(null, (event.detail > 0 || event.deltaY > 0) ? 1 : -1);
-
-				if(this.options.scrollInterval > 0)
-				{
-					this.data.scrollbreak = true;
-
-					setTimeout(() => this.scrollBreak(), this.options.scrollInterval);
-				}
-			}, {
-				onAdd: this.removeOnUnbind
-			});
-
-		/* Handles `keyup` events in the gallery (well - document, but unbinds on close) */
-		eventHooks.listen(window, 'keyup', 'galleryKeyUp', (event: KeyboardEvent): void =>
-		{
-			if(event.code !== Keys.escape && (event.target as Element).closest?.('.audioCard input, .audioCard button')) return;
-			if((event.target as Element).closest?.('.galleryListToggle') && ['Space', 'Enter'].includes(event.code)) return;
-			if(document.documentElement.hasAttribute('context-menu-is-visible')
-				|| document.documentElement.hasAttribute('dialog-is-visible')) return;
-
-			this.handleKey(event.code, (prevent: boolean) =>
-			{
-				if(prevent)
-				{
-					event.preventDefault();
-				}
-			});
-		}, {
-			onAdd: this.removeOnUnbind
-		});
-
-		/* Handles `keydown` events */
-		eventHooks.listen(window, 'keydown', 'galleryKeyDown', (event: KeyboardEvent): void =>
-		{
-			if(event.code !== Keys.escape && (event.target as Element).closest?.('.audioCard input, .audioCard button')) return;
-			if((event.target as Element).closest?.('.galleryListToggle') && ['Space', 'Enter'].includes(event.code)) return;
-			if(document.documentElement.hasAttribute('context-menu-is-visible')
-				|| document.documentElement.hasAttribute('dialog-is-visible')) return;
-
-			if(this.data.keyPrevent.includes(event.code) || (event.code === 'Space' && this.audioCard))
-			{
-				event.preventDefault();
-			}
-
-			if(event.code === Keys.g)
-			{
-				this.show(false);
-			}
-		}, {
-			onAdd: this.removeOnUnbind
-		});
+		bindListResize(this);
+		bindGalleryInput(this);
 
 		/* Dispatches a `bound` event */
 		eventHooks.trigger('galleryBound', true);
 
 		return this.container;
-	}
-
-	/* Construct gallery top bar items */
-	private barConstruct = (bar: HTMLElement): HTMLElement =>
-	{
-		/* Create `download` button */
-		const download = DOM.new('a', {
-			'class': 'download',
-			'download': '',
-			'aria-label': 'Download current item'
-		});
-		download.append(createIcon('download'));
-		bar.append(download);
-
-		if(!this.options.mobile)
-		{
-			/* Create `previous` button */
-			const previous = DOM.new('button', {
-				type: 'button',
-				'data-action': 'previous',
-				'aria-label': 'Previous item'
-			});
-			previous.append(createIcon('arrow-left'));
-			bar.append(previous);
-
-			/* Create `next` button */
-			const next = DOM.new('button', {
-				type: 'button',
-				'data-action': 'next',
-				'aria-label': 'Next item'
-			});
-			next.append(createIcon('arrow-left'));
-			bar.append(next);
-
-		}
-
-		/* Create `close` button */
-		const close = DOM.new('button', {
-			type: 'button',
-			'data-action': 'close',
-			'aria-label': 'Close gallery'
-		});
-		close.append(createIcon('close'));
-		bar.append(close);
-
-		return bar;
-	}
+	};
 
 	/**
 	 * Creates the gallery elements, populates the table etc.
 	 */
 	private initiate = (callback: (state?: boolean) => void): void =>
 	{
-		/* Fix body overflow and paddings */
-		this.limitBody(true);
-
-		/* Create main container */
-		this.container = DOM.new('div', {
-			class: 'rootGallery'
-		});
-
-		document.body.prepend(this.container);
-
-		/* Create gallery top bar */
-		const top: HTMLElement = DOM.new('div', {
-			class: 'galleryBar'
-		});
-
-		this.container.append(top);
-
-		/* Create left area of top bar */
-		top.append(DOM.new('div', {
-			class: 'galleryBarLeft'
-		}));
-
-		/* Create right area of top bar */
-		top.append(this.barConstruct(DOM.new('div', {
-			class: 'galleryBarRight'
-		})));
-
-		/* Create content (media) outer container */
-		const content: HTMLElement = DOM.new('div', {
-			class: 'galleryContent' + (this.options.list.reverse ? ' reversed': '')
-		});
-		const listVisible = this.options.list.show && !this.options.mobile;
-		content.classList.toggle('list-collapsed', !listVisible);
-
-		this.container.append(content);
-
-		const media: HTMLElement = DOM.new('div', {
-			class: 'media'
-		});
-
-		/* Create list */
-		const list: HTMLElement = DOM.new('div', {
-			class: 'ns list',
-			id: 'gallery-list',
-			'aria-label': 'Gallery files',
-			'aria-hidden': String(!listVisible)
-		});
-		list.toggleAttribute('inert', !listVisible);
-		const listToggle = DOM.new('button', {
-			type: 'button', class: 'galleryListToggle', 'data-action': 'toggle',
-			'aria-controls': list.id, 'aria-keyshortcuts': 'L'
-		});
-		listToggle.hidden = this.options.mobile;
-		this.update.listToggle(listVisible, listToggle);
-		media.append(listToggle);
-
-		/* Add to content container, respecting list reverse status */
-		content.append(this.options.list.reverse ? list: media);
-		content.append(this.options.list.reverse ? media: list);
-
-		/* Create dragable element on list edge */
-		this.data.listDrag = DOM.new('div', {
-			class: 'drag'
-		});
-
-		list.append(this.data.listDrag);
-
-		/* Declare variables */
-		this.data.list = list;
-		this.data.listDragged = false;
-
-		/* Get user storage */
-		const client: TUserStorage = JSON.parse(
-			cookies.get(CookieKey)
-		);
-
-		try
-		{
-			/* Get gallery list width */
-			const width: number = JSON.parse(
-				client.gallery.listWidth.toString().toLowerCase()
-			);
-
-			/* If list width is settable */
-			if(width && parseInt(width.toString()) > (window.innerWidth / 2))
-			{
-				client.gallery.listWidth = Math.floor(window.innerWidth / 2);
-
-				cookies.set(CookieKey, JSON.stringify(client), {
-					sameSite: 'lax',
-					expires: 365
-				});
-			}
-
-			if(width)
-			{
-				content.style.setProperty('--gallery-list-size', `${width}px`);
-			}
-		} catch (e: unknown) {
-			client.gallery.listWidth = false;
-
-			cookies.set(CookieKey, JSON.stringify(client), {
-				sameSite: 'lax',
-				expires: 365
-			});
-		}
-
-		/* Create mobile navigation (left & right) */
-		if(this.options.mobile === true)
-		{
-			const navigateLeft: HTMLElement = DOM.new('div', {
-				'class': 'screenNavigate navigateLeft',
-				'data-action': 'previous'
-			});
-
-			const navigateRight: HTMLElement = DOM.new('div', {
-				'class': 'screenNavigate navigateRight',
-				'data-action': 'next'
-			});
-
-			const leftIcon = DOM.new('span');
-			const rightIcon = DOM.new('span');
-			leftIcon.append(createIcon('arrow-left'));
-			rightIcon.append(createIcon('arrow-left'));
-			navigateLeft.append(leftIcon);
-			navigateRight.append(rightIcon);
-
-			content.append(navigateRight, navigateLeft);
-		}
-
-		media.append(DOM.new('div', {
-			class: 'wrapper' + (this.options.fitContent ? ' fill': '')
-		}));
-
-		media.append(DOM.new('div', {
-			class: 'spinner'
-		}));
-
-		/* Create list table */
-		const table = DOM.new('table', {
-			cellspacing: '0'
-		});
-
-		table.append(DOM.new('tbody'));
-
-		list.append(table);
-
-		/* Add items to list */
-		this.populateTable(this.items);
-
-		createOverlayScrollbar(list, {
-			label: 'Gallery list scroll position', parent: this.container,
-			hoverOnly: true, shadows: true, layoutElement: media
-		});
-		const layout = new ResizeObserver(() => this.update.listWidth());
-		layout.observe(media);
-		onPageReplace(() => layout.disconnect());
+		createGalleryDom(this);
 
 		callback(true);
-	}
+	};
 }

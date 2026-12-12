@@ -1,9 +1,5 @@
 /* Config */
 import { config } from './config';
-/* Data */
-import text from '../data.json';
-/* Classes */
-import selectorClass from '../classes/selector';
 
 /** Constants */
 import { StorageKey } from '../constant';
@@ -16,18 +12,12 @@ import {
 /* Create main data object */
 const data: TDataCapsule = {};
 
-/** Set data text object */
-data.text = text;
-
 /** Set data scrolllock object */
 data.scrollLock = false;
 
 /** Create data sets object */
 data.sets = {
-	preview: {},
 	defaults: {},
-	selection: {},
-	selected: null,
 	refresh: false
 };
 
@@ -68,9 +58,6 @@ if(config.get('mobile') === false &&
 	data.preview.volume = valid ? volume : 10;
 	if(!valid) localStorage.setItem(`${StorageKey}.previewVolume`, '10');
 }
-
-/* Initiate selector class */
-data.instances.selector = new selectorClass();
 
 /* Export data */
 export default data;

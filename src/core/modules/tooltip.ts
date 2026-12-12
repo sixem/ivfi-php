@@ -1,4 +1,5 @@
 import { onPageReplace } from './lifecycle';
+import type { TDomEventMap } from '../types';
 import '../../css/tooltip.scss';
 
 type Tooltip = {
@@ -29,8 +30,11 @@ export function createTooltip(): Tooltip
 	let feedbackAnimation: Animation = null;
 	const cleanups: Array<() => void> = [];
 	const details = new WeakMap<HTMLElement, Array<[string, string]>>();
-	const listen = (target: EventTarget, type: string, handler: EventListener, options: AddEventListenerOptions = {}) =>
+	const listen = <K extends keyof TDomEventMap>(
+		target: EventTarget, type: K, listener: (event: TDomEventMap[K]) => void, options: AddEventListenerOptions = {}
+	) =>
 	{
+		const handler = listener as EventListener;
 		target.addEventListener(type, handler, options);
 		cleanups.push(() => target.removeEventListener(type, handler, options));
 	};
@@ -165,7 +169,7 @@ export function createTooltip(): Tooltip
 		keyboard = ['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key);
 		if(keyboard) dismissed = null;
 	}, { capture: true });
-	['pointerdown', 'pointercancel', 'contextmenu', 'dragstart'].forEach(type => listen(document, type, dismiss, { capture: true }));
+	(['pointerdown', 'pointercancel', 'contextmenu', 'dragstart'] as const).forEach(type => listen(document, type, dismiss, { capture: true }));
 	listen(document, 'scroll', hide, { capture: true, passive: true });
 	listen(window, 'resize', hide);
 	listen(window, 'blur', dismiss);

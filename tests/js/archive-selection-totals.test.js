@@ -7,7 +7,7 @@ import { predictLength } from 'client-zip';
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
-const source = fs.readFileSync(new URL('../src/core/components/main/archive-selection-totals.ts', import.meta.url), 'utf8');
+const source = fs.readFileSync(new URL('../../src/core/components/main/archive-selection-totals.ts', import.meta.url), 'utf8');
 const javascript = ts.transpileModule(source, {
 	compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
 }).outputText;

@@ -5,7 +5,7 @@ html[dialog-is-visible] {
 }
 
 html > body > dialog.dialog {
-  --dialog-input-background: #000;
+  --dialog-input-background: #{variables.theme("color-background")};
   --dialog-input-border: #25232c;
 
   position: fixed;
@@ -21,7 +21,7 @@ html > body > dialog.dialog {
   border: 2px solid variables.$surface-border;
   border-radius: 8px;
   outline: none;
-  background: #08090a;
+  background: variables.theme("color-background-popup");
   color: variables.$text-color;
   font: 400 0.8rem / 1.45 Inter, sans-serif;
   box-shadow: none;
@@ -60,7 +60,7 @@ html > body > dialog.dialog {
       align-items: stretch;
       padding: 0;
       border-bottom: 2px solid variables.$divider-color;
-      background: #000;
+      background: variables.theme("color-background");
 
       > h2 {
         flex: 1;
@@ -109,8 +109,7 @@ html > body > dialog.dialog {
     > .dialogBody {
       min-width: 0;
       min-height: 0;
-      overflow-x: hidden;
-      overflow-y: auto;
+      overflow: hidden auto;
       overscroll-behavior: contain;
       padding: 12px 16px 8px;
       font-size: 0.8125rem;
@@ -136,7 +135,7 @@ html > body > dialog.dialog {
     font-size: 0.8125rem;
     font-weight: 500;
 
-    @media (width <= 380px) {
+    @media (max-width: 380px) {
       flex-basis: 100%;
     }
   }
@@ -174,7 +173,7 @@ html > body > dialog.dialog {
     padding: 0;
     border: 2px solid #454545;
     border-radius: 4px;
-    background: #000;
+    background: variables.theme("color-background");
     cursor: pointer;
     outline: none;
     transition: background-color 150ms ease, border-color 150ms ease;
@@ -192,7 +191,7 @@ html > body > dialog.dialog {
 
     &:checked {
       border-color: #bcbcbc;
-      background: #000;
+      background: variables.theme("color-background");
 
       &::after {
         opacity: 1;
@@ -202,7 +201,7 @@ html > body > dialog.dialog {
 
     &:indeterminate {
       border-color: #bcbcbc;
-      background: #000;
+      background: variables.theme("color-background");
 
       &::after {
         width: 0.5rem;
@@ -242,7 +241,7 @@ html > body > dialog.dialog {
     }
 
     &[aria-invalid="true"] {
-      border-color: #ff6969;
+      border-color: variables.theme("color-error");
     }
   }
 
@@ -254,7 +253,7 @@ html > body > dialog.dialog {
 
   .dialogError {
     margin: 0;
-    color: #ff6969;
+    color: variables.theme("color-error");
     font-size: 0.8rem;
   }
 

@@ -4,22 +4,31 @@
 
 $toolbar-height: var(--topbar-height, #{map.get(variables.$gallery, "height-top-bar")});
 
+/* Visible viewport height: 100dvh excludes mobile browser bars, 100vh is the fallback (set on .rootGallery) */
+$viewport-height: var(--gallery-height, 100vh);
+
 html[gallery-is-visible] > div:not(.rootGallery, script, noscript, style) {
   pointer-events: none;
   user-select: none;
 }
 
 html > body > .rootGallery {
+  --gallery-height: 100vh;
+
+  @supports (height: 100dvh) {
+    --gallery-height: 100dvh;
+  }
+
   color: variables.$text-color;
   position: fixed;
   top: 0;
   left: 0;
   width: 100%;
-  height: 100vh;
-  max-height: 100vh;
+  height: $viewport-height;
+  max-height: $viewport-height;
   max-width: 100vw;
   z-index: 1000;
-  background-color: map.get(variables.$gallery, "color-background-overlay");
+  background-color: var(--gallery-color-background-overlay);
 
   [data-action] svg {
     width: 1rem;
@@ -38,12 +47,12 @@ html > body > .rootGallery {
       box-sizing: border-box;
       height: $toolbar-height;
       line-height: 1.4;
-      background-color: map.get(variables.$gallery, "color-background-top-bar");
-      border-bottom: 2px solid map.get(variables.$gallery, "color-border");
+      background-color: var(--gallery-color-background-top-bar);
+      border-bottom: 2px solid var(--gallery-color-border);
       width: 100%;
       display: flex;
       align-items: stretch;
-      color: map.get(variables.$gallery, "color-top-bar");
+      color: var(--gallery-color-top-bar);
       backdrop-filter: blur(map.get(variables.$gallery, "blur-intensity"));
 
       > .galleryBarRight {
@@ -100,7 +109,7 @@ html > body > .rootGallery {
         }
 
         > a.download {
-          color: map.get(variables.$gallery, "color-a-download");
+          color: var(--gallery-color-a-download);
         }
       }
 
@@ -131,7 +140,7 @@ html > body > .rootGallery {
         > a {
           flex: 0 1 auto;
           min-width: 0;
-          color: map.get(variables.$gallery, "color-top-bar");
+          color: var(--gallery-color-top-bar);
           text-decoration: none;
 
           > span {
@@ -154,7 +163,7 @@ html > body > .rootGallery {
       position: relative;
       overflow: hidden;
       width: 100vw;
-      height: calc(100vh - $toolbar-height);
+      height: calc($viewport-height - $toolbar-height);
       transition: grid-template-columns 360ms cubic-bezier(0.22, 1, 0.36, 1);
 
       &.reversed {
@@ -230,7 +239,7 @@ html > body > .rootGallery {
         position: sticky;
         top: 0;
         bottom: 0;
-        border-left: 2px solid map.get(variables.$gallery, "color-border");
+        border-left: 2px solid var(--gallery-color-border);
         z-index: 1;
       }
 
@@ -247,7 +256,7 @@ html > body > .rootGallery {
         bottom: 0;
         float: right;
         border-left: none;
-        border-right: 2px solid map.get(variables.$gallery, "color-border");
+        border-right: 2px solid var(--gallery-color-border);
       }
 
       &.reversed > div.media > div.spinner {
@@ -268,23 +277,15 @@ html > body > .rootGallery {
 
       &.reversed > div.list > table > tbody > tr.selected > td {
         $width-list-selected-border: map.get(variables.$gallery, "width-list-selected-border");
-        $color-list-selected-border: map.get(variables.$gallery, "color-list-selected-border");
+        $color-list-selected-border: var(--gallery-color-list-selected-border);
 
         border-left: none;
         border-right: $width-list-selected-border solid $color-list-selected-border;
       }
 
       > div.list > table > tbody > tr:not(.selected) > td:hover {
-        background-color: map.get(variables.$gallery, "color-background-list-item-hover");
-        color: map.get(variables.$gallery, "color-list-item-hover");
-      }
-
-      > div.screenNavigate {
-        display: none;
-
-        > span {
-          pointer-events: none;
-        }
+        background-color: var(--gallery-color-background-list-item-hover);
+        color: var(--gallery-color-list-item-hover);
       }
 
       > div.media {
@@ -339,15 +340,15 @@ html > body > .rootGallery {
             pointer-events: auto;
             padding: 3px 6px 4px;
             color: variables.$text-color;
-            background-color: #000;
+            background-color: variables.theme("color-background");
             transition: background-color 0.2s ease-in-out;
 
             &:not(:last-child) {
-              border-right: 2px solid map.get(variables.$gallery, "color-border");
+              border-right: 2px solid var(--gallery-color-border);
             }
 
             &:hover {
-              background-color: #000;
+              background-color: variables.theme("color-background");
               color: variables.$text-color;
             }
           }
@@ -382,7 +383,7 @@ html > body > .rootGallery {
         left: 10px;
       }
 
-      max-height: calc(100vh - $toolbar-height);
+      max-height: calc($viewport-height - $toolbar-height);
 
       > .media > .wrapper {
         width: 100%;
@@ -398,20 +399,49 @@ html > body > .rootGallery {
           width: 100%;
         }
 
+        > .galleryVideoError {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: center;
+          gap: 0.75rem;
+          text-align: center;
+
+          > p {
+            flex-basis: 100%;
+            margin: 0;
+          }
+
+          > button {
+            padding: 0.4rem 0.85rem;
+            border: 1px solid variables.$surface-border;
+            border-radius: 4px;
+            background: variables.$surface-background;
+            color: inherit;
+            font: inherit;
+            cursor: pointer;
+          }
+
+          > a {
+            color: var(--gallery-color-a-download);
+            text-decoration: underline;
+          }
+        }
+
         > .cover,
         > .cover > img,
         > .cover > video {
-          max-height: calc(100vh - $toolbar-height);
+          max-height: calc($viewport-height - $toolbar-height);
         }
 
-        max-height: calc(100vh - $toolbar-height);
+        max-height: calc($viewport-height - $toolbar-height);
 
         > .cover {
           position: relative;
         }
 
         &.fill {
-          height: calc(100vh - $toolbar-height);
+          height: calc($viewport-height - $toolbar-height);
 
           > .cover {
             height: 100%;
@@ -457,18 +487,17 @@ html > body > .rootGallery {
         --scrollbar-inset-right: 0;
 
         display: block;
-        background-color: #000;
+        background-color: variables.theme("color-background");
         min-width: 0;
         width: var(--gallery-list-width);
         justify-self: end;
         transform: translateX(0);
         transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
-        overflow-y: scroll;
-        overflow-x: hidden;
+        overflow: hidden scroll;
         position: relative;
-        scrollbar-color: #222 #000;
-        height: calc(100vh - $toolbar-height);
-        max-height: calc(100vh - $toolbar-height);
+        scrollbar-color: #222 variables.theme("color-background");
+        height: calc($viewport-height - $toolbar-height);
+        max-height: calc($viewport-height - $toolbar-height);
 
         > table > tbody > tr {
           @include mixins.fonting(
@@ -494,20 +523,20 @@ html > body > .rootGallery {
             border-left:
               map.get(variables.$gallery, "width-list-selected-border")
               solid
-              map.get(variables.$gallery, "color-list-selected-border");
-            background-color: map.get(variables.$gallery, "color-background-list-selected");
-            color: map.get(variables.$gallery, "color-list-item-selected");
+              var(--gallery-color-list-selected-border);
+            background-color: var(--gallery-color-background-list-selected);
+            color: var(--gallery-color-list-item-selected);
 
             &:hover {
-              background-color: map.get(variables.$gallery, "color-background-list-selected-hover");
+              background-color: var(--gallery-color-background-list-selected-hover);
             }
           }
 
           &[data-context-menu-open] > td {
-            background-color: map.get(variables.$gallery, "color-background-list-context");
+            background-color: var(--gallery-color-background-list-context);
 
             &:hover {
-              background-color: map.get(variables.$gallery, "color-background-list-context");
+              background-color: var(--gallery-color-background-list-context);
             }
           }
 

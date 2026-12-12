@@ -1,5 +1,5 @@
 /** Config */
-import selectorClass from '../../classes/selector';
+import { selector } from '../../classes/selector';
 import { config } from '../../config/config';
 import data from '../../config/data';
 
@@ -12,8 +12,7 @@ import {
 	TOptimizeRowItem
 } from '../../types';
 
-const componentFilter: TComponentFilter = {},
-	selector: selectorClass = data.instances.selector;
+const componentFilter: TComponentFilter = {};
 
 /**
  * Filter types
@@ -27,6 +26,18 @@ type TFilterData = {
 	};
 };
 
+function filenamePattern(query: string, regex: boolean): RegExp
+{
+	if(regex) return new RegExp(query, 'i');
+	const escape = (text: string) => text.replace(/[.*+?$^{}()|[\]\\]/g, '\\$&');
+	if(query.startsWith('*'))
+	{
+		const parts = query.split(/\*+/).map(escape);
+		return new RegExp('^' + parts.join('.*') + '$', 'i');
+	}
+	return new RegExp(escape(query), 'i');
+}
+
 componentFilter.apply = (query = ''): void =>
 {
 	const filterData: TFilterData = {};
@@ -35,12 +46,8 @@ componentFilter.apply = (query = ''): void =>
 	const status = document.getElementById('directory-filter-status');
 	try
 	{
-		/* Leading-star filename patterns are wildcards; other queries retain regex syntax. */
-		const wildcard = query?.startsWith('*') && !/[\\^$+?()[\]{}|]/.test(query);
-		const source = wildcard
-			? '^' + query.split('*').map((part) => part.replace(/\./g, '\\.')).join('.*') + '$'
-			: query || '';
-		pattern = new RegExp(source, 'i');
+		const regex = document.querySelector<HTMLInputElement>('#directory-filter-regex');
+		pattern = filenamePattern(query ?? '', regex.checked);
 		input.removeAttribute('aria-invalid');
 	} catch
 	{

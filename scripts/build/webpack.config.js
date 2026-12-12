@@ -13,7 +13,6 @@ import CssMinimizerPlugin from 'css-minimizer-webpack-plugin';
 
 /** Developer imports */
 import webpack from 'webpack';
-import moment from 'moment';
 import { dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -108,8 +107,23 @@ if(buildOptions.extraFeatures)
 	});
 }
 
+/** Formats a date like "Friday, December 11th 2026" */
+const formatBuildDate = (date) =>
+{
+	const day = date.getDate();
+	const suffix = (day % 100 >= 11 && day % 100 <= 13)
+		? 'th'
+		: ({ 1: 'st', 2: 'nd', 3: 'rd' }[day % 10] || 'th');
+	const weekday = date.toLocaleDateString('en-US', { weekday: 'long' });
+	const month = date.toLocaleDateString('en-US', { month: 'long' });
+
+	return `${weekday}, ${month} ${day}${suffix} ${date.getFullYear()}`;
+};
+
 const banner = () =>
 {
+	const now = new Date();
+
 	return `
 	@preserved
 
@@ -121,12 +135,12 @@ const banner = () =>
 
 	[Git: https://github.com/sixem/ivfi-php]
 
-	[Build: [fullhash] @ ${moment().format('dddd, MMMM Do YYYY')}]
+	[Build: [fullhash] @ ${formatBuildDate(now)}]
 
 	[Chunkhash: [chunkhash]]
 
 
-	Copyright (c) ${moment().format('YYYY')} emy | five.sh | github.com/sixem
+	Copyright (c) ${now.getFullYear()} emy | five.sh | github.com/sixem
 
 	Licensed under GPL-3.0
 	\n`;
@@ -193,7 +207,8 @@ const config = (env, argv) => {
 		module: {
 			rules: [
 				{
-					test: /config\.php$/,
+					/* PHP sources inlined into template.php as text */
+					test: /(config\.php|src[\\/]php[\\/](lib|steps)[\\/][^\\/]+\.php)$/,
 					type: 'asset/source'
 				},
 				{

@@ -33,7 +33,7 @@ export class componentGallery
 		});
 
 		return source;
-	}
+	};
 
 	public load = (index = 0): void | boolean =>
 	{
@@ -76,7 +76,6 @@ export class componentGallery
 				: null;
 
 			data.sets.refresh = false;
-			data.sets.preview.video = null;
 
 			if(items !== null && items.length === 0)
 			{
@@ -174,5 +173,5 @@ export class componentGallery
 
 			});
 		}
-	}
+	};
 }

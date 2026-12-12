@@ -59,6 +59,11 @@ export interface IWindowGlobals extends Window {
 /**
  * Global `document` extensions
  */
+/**
+ * DOM events by name, for typed `addEventListener` wrappers
+ */
+export type TDomEventMap = WindowEventMap & DocumentEventMap & HTMLElementEventMap & MediaQueryListEventMap;
+
 export interface IDocumentGlobals extends Document {
 	eventHooks?: EventTargetEventHooks['eventHooks'];
 }

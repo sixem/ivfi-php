@@ -74,7 +74,7 @@ html > body > dialog.dialog .archiveOptions {
     position: relative;
     margin-inline: -16px;
     border-block: 2px solid variables.$divider-color;
-    background: #000;
+    background: variables.theme("color-background");
   }
 
   .archiveFiles {
@@ -137,8 +137,8 @@ html > body > dialog.dialog .archiveOptions {
 
     &[data-blocked] {
       padding-left: 10px;
-      border-left: 2px solid #ffe581;
-      color: #ffe581;
+      border-left: 2px solid variables.theme("color-highlight");
+      color: variables.theme("color-highlight");
     }
   }
 }
