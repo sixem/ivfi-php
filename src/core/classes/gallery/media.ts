@@ -3,7 +3,6 @@ import data from '../../config/data';
 import text from '../../data.json';
 /** Modules */
 import { log } from '../../modules/logger';
-import { eventHooks } from '../../modules/event-hooks';
 import { loadImage, playVideo, releaseMedia } from '../../helpers/media';
 import { AudioCard } from '../../components/audio/card';
 import { getAudioVolume, saveAudioVolume } from '../../helpers/audioVolume';
@@ -11,8 +10,37 @@ import { getAudioVolume, saveAudioVolume } from '../../helpers/audioVolume';
 import { DOM, identifyExtension } from '../../helpers';
 
 /** Types */
-import { TGalleryTableItem } from '../../types';
-import type galleryClass from './index';
+import { IGalleryOptions, TGalleryTableItem } from '../../types';
+
+type TDimensions = { width: number; height: number };
+
+/**
+ * Everything the media part needs from the gallery around it
+ *
+ * The gallery owns selection, options and its chrome (top bar, spinner, list);
+ * media reads through this interface and reports back through its callbacks.
+ */
+export interface GalleryMediaHost
+{
+	/* Gallery root (created after the media part, so read it lazily) */
+	readonly container: HTMLElement;
+	readonly visible: boolean;
+	readonly options: Readonly<Pick<IGalleryOptions, 'extensions' | 'autoplay' | 'sharpen' | 'fitContent' | 'reverseOptions'>>;
+	/* The item being navigated to (set before `GalleryMedia.load` runs) */
+	readonly selected: Readonly<{ index: number; src: string; ext: string }>;
+	item(index: number): TGalleryTableItem;
+	/* Video volume, 0–1; setting it stores and announces the new value */
+	volume: number;
+	/* Returns and forgets the saved resume time for `src`, if any */
+	takeContinueTime(src: string): number | null;
+	clearContinueTime(): void;
+	setBusy(busy: boolean): void;
+	/* Stores the item's dimensions (when given) and updates the info badge */
+	applyDimensions(index: number, dimensions?: TDimensions): void;
+	fitListWidth(wrapper: HTMLElement): void;
+	/* The selected item is on screen: refresh the top bar */
+	itemShown(type: number): void;
+}
 
 /**
  * Loads and displays the selected gallery item (image, video or audio)
@@ -22,22 +50,56 @@ import type galleryClass from './index';
 export class GalleryMedia
 {
 	/* Incremented on every navigation; stale loads compare against it */
-	request = 0;
+	private request = 0;
 
 	/* Whether the selected item has finished loading */
-	ready = false;
+	private loaded = false;
 
-	imageLoad: AbortController = null;
+	private imageLoad: AbortController = null;
 
-	pendingVideo: HTMLVideoElement = null;
+	private pendingVideo: HTMLVideoElement = null;
 
-	audioCard: AudioCard = null;
+	private card: AudioCard = null;
 
-	audioResume: { src: string; time: number } = null;
+	private audioResume: { src: string; time: number } = null;
 
 	private videoCleanup = new Map<HTMLVideoElement, () => void>();
 
-	constructor(private gallery: galleryClass) {}
+	constructor(private host: GalleryMediaHost) {}
+
+	/* Whether the selected item has finished loading */
+	get ready(): boolean
+	{
+		return this.loaded;
+	}
+
+	/* Whether the selected item is shown or still loading */
+	get active(): boolean
+	{
+		return this.loaded || !!this.imageLoad || !!this.pendingVideo;
+	}
+
+	/* The audio card of the selected item, if it is audio */
+	get audioCard(): AudioCard | null
+	{
+		return this.card;
+	}
+
+	/**
+	 * Cancels the current item before navigating to `src`
+	 *
+	 * Returns the request id for the new load and where audio for `src` should resume.
+	 */
+	begin = (src: string): { request: number; audioStartTime: number } =>
+	{
+		this.cancelMediaLoad();
+		this.loaded = false;
+		this.card?.dispose();
+		this.card = null;
+		const audioStartTime = this.audioResume?.src === src ? this.audioResume.time : 0;
+		this.audioResume = null;
+		return { request: this.request, audioStartTime };
+	};
 
 	/**
 	 * Releases all media (called when the page is replaced)
@@ -45,9 +107,9 @@ export class GalleryMedia
 	dispose = (): void =>
 	{
 		this.cancelMediaLoad();
-		this.audioCard?.dispose();
+		this.card?.dispose();
 		for(const video of this.videoCleanup.keys()) this.disposeVideo(video);
-		this.gallery.container?.querySelectorAll('img').forEach(image => releaseMedia(image));
+		this.host.container?.querySelectorAll('img').forEach(image => releaseMedia(image));
 	};
 
 	/**
@@ -55,11 +117,11 @@ export class GalleryMedia
 	 */
 	suspendAudio = (): void =>
 	{
-		if(!this.audioCard) return;
-		this.audioResume = { src: this.gallery.data.selected.src, time: this.audioCard.media.currentTime };
-		this.audioCard.dispose();
-		this.audioCard = null;
-		this.ready = false;
+		if(!this.card) return;
+		this.audioResume = { src: this.host.selected.src, time: this.card.media.currentTime };
+		this.card.dispose();
+		this.card = null;
+		this.loaded = false;
 	};
 
 	disposeVideo = (video: HTMLVideoElement): void =>
@@ -74,12 +136,12 @@ export class GalleryMedia
 	{
 		const preview = data.preview.data;
 		return preview?.element instanceof HTMLVideoElement
-			&& preview.src === this.gallery.items[index ?? this.gallery.data.selected.index]?.url
+			&& preview.src === this.host.item(index ?? this.host.selected.index)?.url
 			&& preview.element.readyState >= 2 && !preview.element.error && preview.element.isConnected;
 	};
 
 	hasAudioPreview = (index: number): boolean =>
-		!!data.preview.hasAudio?.(this.gallery.items[index ?? this.gallery.data.selected.index]?.url);
+		!!data.preview.hasAudio?.(this.host.item(index ?? this.host.selected.index)?.url);
 
 	cancelMediaLoad = (): void =>
 	{
@@ -136,12 +198,12 @@ export class GalleryMedia
 	 */
 	private reverse = (cover: HTMLElement): void | boolean =>
 	{
-		if(!this.gallery.options.reverseOptions)
+		if(!this.host.options.reverseOptions)
 		{
 			return false;
 		}
 
-		let container: HTMLElement = this.gallery.container.querySelector(
+		let container: HTMLElement = this.host.container.querySelector(
 			':scope > div.galleryContent > div.media .reverse'
 		);
 
@@ -155,7 +217,7 @@ export class GalleryMedia
 			container = reverse;
 		}
 
-		const options: object = this.getReverseOptions(this.gallery.data.selected.src);
+		const options: object = this.getReverseOptions(this.host.selected.src);
 
 		container.innerHTML = Object.keys(options).map((site: string) =>
 		{
@@ -164,7 +226,7 @@ export class GalleryMedia
 			}).outerHTML;
 		}).join('');
 
-		this.gallery.container.querySelector(
+		this.host.container.querySelector(
 			':scope > div.galleryContent > div.media > div.wrapper > div.cover'
 		).append(container);
 	};
@@ -197,7 +259,7 @@ export class GalleryMedia
 		/* Volume getter */
 		getVolume: (): number =>
 		{
-			let volume = parseFloat(String(this.gallery.options.volume));
+			let volume = parseFloat(String(this.host.volume));
 
 			volume = (isNaN(volume) || volume < 0 || volume > 1) ? 0: volume;
 
@@ -218,7 +280,7 @@ export class GalleryMedia
 		/* Video seeker */
 		seek: (i: number): void | boolean =>
 		{
-			const video: HTMLVideoElement = this.gallery.container.querySelector(
+			const video: HTMLVideoElement = this.host.container.querySelector(
 				':scope > div.galleryContent > div.media > div.wrapper video'
 			);
 
@@ -260,16 +322,15 @@ export class GalleryMedia
 		dimensions?: { width: number; height: number }
 	): void =>
 	{
-		const wrapper = this.gallery.container.querySelector(':scope > div.galleryContent > div.media > div.wrapper') as HTMLElement;
+		const wrapper = this.host.container.querySelector(':scope > div.galleryContent > div.media > div.wrapper') as HTMLElement;
 		const cover = wrapper.querySelector(':scope > .cover') as HTMLElement;
 		const commit = () =>
 		{
 			wrapper.querySelectorAll(':scope > div:not(.cover)').forEach(element => element.remove());
-			this.gallery.apply.itemInfo(true);
-			this.gallery.data.selected.type = type;
-			this.ready = true;
+			this.loaded = true;
 			wrapper.style.display = '';
-			this.gallery.busy(false);
+			this.host.itemShown(type);
+			this.host.setBusy(false);
 		};
 
 		if(type === 0)
@@ -278,13 +339,12 @@ export class GalleryMedia
 			const imageCover = cover || DOM.new('div', { class: 'cover' });
 			const previous = imageCover.querySelector('img');
 			if(!cover) wrapper.prepend(imageCover);
-			this.gallery.items[index].dimensions = dimensions;
-			this.gallery.apply.itemDimensions(index);
-			if(this.gallery.options.sharpen) image.setAttribute('sharpened', '');
-			if(this.gallery.options.fitContent)
+			this.host.applyDimensions(index, dimensions);
+			if(this.host.options.sharpen) image.setAttribute('sharpened', '');
+			if(this.host.options.fitContent)
 			{
 				const height = `calc(calc(100vw - var(--width-list)) / ${(dimensions.width / dimensions.height).toFixed(4)})`;
-				this.gallery.update.listWidth(wrapper);
+				this.host.fitListWidth(wrapper);
 				DOM.style.set(image, { width: 'auto', height });
 				DOM.style.set(imageCover, { height });
 			}
@@ -304,7 +364,7 @@ export class GalleryMedia
 		const reused = !!video.currentSrc && video.readyState >= 2;
 		if(reused)
 		{
-			this.gallery.options.continue.video = null;
+			this.host.clearContinueTime();
 			video.controls = true;
 			video.preload = 'auto';
 			video.autoplay = false;
@@ -313,19 +373,17 @@ export class GalleryMedia
 			video.style.removeProperty('max-width');
 			video.style.removeProperty('max-height');
 			video.style.removeProperty('visibility');
-			if(!this.gallery.options.autoplay) video.pause();
+			if(!this.host.options.autoplay) video.pause();
 		}
 		const request = this.request;
-		const current = () => request === this.request && src === this.gallery.data.selected.src;
+		const current = () => request === this.request && src === this.host.selected.src;
 		const readyEvents = ['canplay', 'canplaythrough', 'playing', 'seeked'];
 		let loaded = false;
 		const metadata = () =>
 		{
-			if(current() && this.gallery.options.continue.video?.src === src)
-			{
-				video.currentTime = this.gallery.options.continue.video.time;
-				this.gallery.options.continue.video = null;
-			}
+			if(!current()) return;
+			const time = this.host.takeContinueTime(src);
+			if(time !== null) video.currentTime = time;
 		};
 		const ready = () =>
 		{
@@ -334,11 +392,10 @@ export class GalleryMedia
 			this.pendingVideo = null;
 			clearReady();
 			const dimensions = { width: video.videoWidth, height: video.videoHeight };
-			this.gallery.items[index].dimensions = dimensions;
-			this.gallery.apply.itemDimensions(index);
-			if(this.gallery.options.fitContent)
+			this.host.applyDimensions(index, dimensions);
+			if(this.host.options.fitContent)
 			{
-				this.gallery.update.listWidth(wrapper);
+				this.host.fitListWidth(wrapper);
 				DOM.style.set(video, {
 					width: 'auto',
 					height: `calc(calc(100vw - var(--width-list)) / ${(dimensions.width / dimensions.height).toFixed(4)})`
@@ -351,7 +408,7 @@ export class GalleryMedia
 				if(previous !== video) this.disposeVideo(previous);
 			});
 			commit();
-			if(this.gallery.isVisible && this.gallery.options.autoplay) void playVideo(video);
+			if(this.host.visible && this.host.options.autoplay) void playVideo(video);
 		};
 		const clearReady = () =>
 		{
@@ -360,19 +417,18 @@ export class GalleryMedia
 		};
 		const error = (event: Event) =>
 		{
-			if(current() || (this.ready && src === this.gallery.data.selected.src))
+			if(current() || (this.loaded && src === this.host.selected.src))
 			{
 				log.error('gallery', 'Failed to load video', src, event);
-				this.ready = false;
-				this.gallery.busy(false);
+				this.loaded = false;
+				this.host.setBusy(false);
 			}
 			this.disposeVideo(video);
 		};
 		const volumeChange = () =>
 		{
-			if(src !== this.gallery.data.selected.src) return;
-			this.gallery.options.volume = video.muted ? 0 : parseFloat(video.volume.toFixed(2));
-			eventHooks.trigger('galleryVolumeChange', this.gallery.options.volume);
+			if(src !== this.host.selected.src) return;
+			this.host.volume = video.muted ? 0 : parseFloat(video.volume.toFixed(2));
 		};
 		this.videoCleanup.set(video, () =>
 		{
@@ -406,45 +462,44 @@ export class GalleryMedia
 		request: number
 	): boolean | void =>
 	{
-		const type = identifyExtension(item.name, this.gallery.options.extensions)?.[1];
+		const type = identifyExtension(item.name, this.host.options.extensions)?.[1];
 
 		/* If selected item is an image */
 		if(type === 0)
 		{
 			/* Set busy state */
-			this.gallery.busy(true);
+			this.host.setBusy(true);
 
 			/* Await image loading */
 			this.loadImage(encodedItemSource).then(({ src, img, dimensions, cancelled }) =>
 			{
 				if(cancelled) return;
-				if(request !== this.request || this.gallery.data.selected.src !== src)
+				if(request !== this.request || this.host.selected.src !== src)
 				{
 					releaseMedia(img);
 					return;
 				}
 				this.showItem(0, img, src, index, dimensions);
-				if(this.gallery.options.reverseOptions) this.reverse(img.parentElement);
+				if(this.host.options.reverseOptions) this.reverse(img.parentElement);
 			}).catch((error: unknown) =>
 			{
 				if(request !== this.request) return;
 				/* Image could not be loaded */
 				log.error('gallery', 'Failed to load image', encodedItemSource, error);
 
-				this.gallery.busy(false);
-				this.gallery.data.selected.index = index;
+				this.host.setBusy(false);
 
-				this.gallery.container.querySelectorAll(':scope > div.galleryContent > div.media > div.wrapper img, \
+				this.host.container.querySelectorAll(':scope > div.galleryContent > div.media > div.wrapper img, \
 					:scope > div.galleryContent > div.media > div.wrapper video').forEach((element: HTMLElement) =>
 				{
 					if(element instanceof HTMLVideoElement) this.disposeVideo(element);
 					else element.style.display = 'none';
 				});
 
-				if(this.gallery.container.querySelector(
+				if(this.host.container.querySelector(
 					':scope > div.galleryContent > div.media > div.wrapper > div:not(.cover)'
 				)) {
-					this.gallery.container.querySelector(
+					this.host.container.querySelector(
 						':scope > div.galleryContent > div.media > div.wrapper > div:not(.cover)'
 					).remove();
 				}
@@ -455,7 +510,7 @@ export class GalleryMedia
 
 				imageError.innerHTML = 'Error: Image could not be displayed.';
 
-				this.gallery.container.querySelector('.media .wrapper').append(imageError);
+				this.host.container.querySelector('.media .wrapper').append(imageError);
 			});
 
 			return true;
@@ -463,7 +518,7 @@ export class GalleryMedia
 
 		if(type === 2)
 		{
-			const wrapper = this.gallery.container.querySelector('.media > .wrapper') as HTMLElement;
+			const wrapper = this.host.container.querySelector('.media > .wrapper') as HTMLElement;
 			wrapper.querySelectorAll(':scope > div:not(.cover)').forEach(element => element.remove());
 			const cover = wrapper.querySelector<HTMLElement>(':scope > .cover');
 			if(cover) cover.style.display = 'none';
@@ -473,18 +528,17 @@ export class GalleryMedia
 				volume: getAudioVolume(), startTime: audioStartTime, bytes: item.bytes
 			});
 			card.setGallery();
-			if(this.gallery.options.autoplay) void card.play(true);
+			if(this.host.options.autoplay) void card.play(true);
 			else card.pause();
-			this.audioCard = card;
+			this.card = card;
 			saveAudioVolume(card.media.muted ? 0 : card.media.volume);
 			if(card.element.parentElement !== wrapper) wrapper.append(card.element);
 			card.onVolumeChange = saveAudioVolume;
-			this.gallery.data.selected.type = 2;
-			this.ready = true;
+			this.loaded = true;
 			wrapper.style.display = '';
-			this.gallery.apply.itemInfo(true);
-			this.gallery.apply.itemDimensions(index);
-			this.gallery.busy(false);
+			this.host.itemShown(2);
+			this.host.applyDimensions(index);
+			this.host.setBusy(false);
 			return true;
 		}
 
@@ -492,10 +546,10 @@ export class GalleryMedia
 		if(type === 1)
 		{
 			/* Set busy state */
-			this.gallery.busy(true);
+			this.host.setBusy(true);
 
-			const wrapper = this.gallery.container.querySelector(':scope > div.galleryContent > div.media > div.wrapper') as HTMLElement;
-			const nextVideo = data.preview.takeVideo?.(item.url, wrapper) || this.video.create(this.gallery.data.selected.ext)[0];
+			const wrapper = this.host.container.querySelector(':scope > div.galleryContent > div.media > div.wrapper') as HTMLElement;
+			const nextVideo = data.preview.takeVideo?.(item.url, wrapper) || this.video.create(this.host.selected.ext)[0];
 			nextVideo.style.display = 'none';
 			if(nextVideo.parentElement !== wrapper) wrapper.append(nextVideo);
 			this.showItem(1, nextVideo, encodedItemSource, index);

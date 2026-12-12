@@ -13,7 +13,7 @@ import { createIcon } from '../../icons';
 /** Classes */
 import optimizeClass from './../optimize';
 /** Gallery parts */
-import { GalleryMedia } from './media';
+import { GalleryMedia, GalleryMediaHost } from './media';
 import { populateTable, isScrolledIntoView, bindListResize } from './list';
 import { bindGalleryInput } from './input';
 import { createGalleryDom } from './dom';
@@ -66,7 +66,7 @@ export default class galleryClass
 	public options: IGalleryOptions;
 
 	/* Media loading and playback for the selected item */
-	media = new GalleryMedia(this);
+	media = new GalleryMedia(this.createMediaHost());
 
 	constructor(items: Array<TGalleryTableItem>, options: object = {})
 	{
@@ -97,6 +97,49 @@ export default class galleryClass
 		this.init(items);
 
 		return this;
+	}
+
+	/**
+	 * The view of this gallery that `GalleryMedia` works through
+	 *
+	 * A prototype method (not an arrow field), so it exists when the `media` field is initialized.
+	 */
+	private createMediaHost(): GalleryMediaHost
+	{
+		const gallery = this;
+		return {
+			get container() { return gallery.container; },
+			get visible() { return !!gallery.isVisible; },
+			get options() { return gallery.options; },
+			get selected() { return gallery.data.selected; },
+			get volume() { return gallery.options.volume; },
+			set volume(volume: number)
+			{
+				gallery.options.volume = volume;
+				eventHooks.trigger('galleryVolumeChange', volume);
+			},
+			item: index => gallery.items[index],
+			takeContinueTime: src =>
+			{
+				const saved = gallery.options.continue.video;
+				if(saved?.src !== src) return null;
+				gallery.options.continue.video = null;
+				return saved.time;
+			},
+			clearContinueTime: () => { gallery.options.continue.video = null; },
+			setBusy: busy => { gallery.busy(busy); },
+			applyDimensions: (index, dimensions) =>
+			{
+				if(dimensions) gallery.items[index].dimensions = dimensions;
+				gallery.apply.itemDimensions(index);
+			},
+			fitListWidth: wrapper => gallery.update.listWidth(wrapper),
+			itemShown: type =>
+			{
+				gallery.apply.itemInfo(true);
+				gallery.data.selected.type = type;
+			}
+		};
 	}
 
 	private setDefaults = (): object =>
@@ -767,17 +810,15 @@ export default class galleryClass
 			index = this.calculateIndex(index, step, max);
 		}
 
-		if(this.data.selected.index === index && (this.media.ready || this.media.imageLoad || this.media.pendingVideo)
+		if(this.data.selected.index === index && this.media.active
 			&& !this.media.hasVideoPreview(index) && !this.media.hasAudioPreview(index))
 		{
 			return false;
 		}
 
-		this.media.cancelMediaLoad();
-		this.media.ready = false;
-		this.media.audioCard?.dispose();
-		this.media.audioCard = null;
-		const request = this.media.request;
+		const item = this.items[index];
+		const encodedItemSource = this.encodeUrl(item.url);
+		const { request, audioStartTime } = this.media.begin(encodedItemSource);
 
 		const contentContainer: HTMLElement = this.container.querySelector(':scope > div.galleryContent');
 
@@ -789,12 +830,6 @@ export default class galleryClass
 		const list: HTMLElement = contentContainer.querySelector(':scope > div.list'),
 			table: HTMLElement = list.querySelector('table'),
 			element: HTMLElementExtend = table.querySelector(`tr:nth-child(${index + 1})`);
-
-		const item = this.items[index];
-
-		const encodedItemSource = this.encodeUrl(item.url);
-		const audioStartTime = this.media.audioResume?.src === encodedItemSource ? this.media.audioResume.time : 0;
-		this.media.audioResume = null;
 
 		contentContainer.querySelectorAll('video').forEach(video => video.pause());
 		this.data.selected.index = index;

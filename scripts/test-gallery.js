@@ -69,7 +69,8 @@ test('gallery: audio controls, preview handoff and responsive sidebar', { timeou
 		await page.waitForFunction(value => Math.abs(document.querySelector('.rootGallery audio').currentTime - value) < 0.001, time);
 	};
 
-	await t.test('video wheel volume keeps blocked autoplay moving and unlocks on interaction', async t => {
+	/** Records short WebM clips (one with an audio track, one silent) in the browser */
+	const recordVideoFixtures = async () => {
 		const recording = await browser.newPage();
 		await recording.setContent('<button>Record fixture</button>');
 		await recording.locator('button').click();
@@ -109,6 +110,11 @@ test('gallery: audio controls, preview handoff and responsive sidebar', { timeou
 			};
 		});
 		await recording.close();
+		return bytes;
+	};
+
+	await t.test('video wheel volume keeps blocked autoplay moving and unlocks on interaction', async t => {
+		const bytes = await recordVideoFixtures();
 		await Promise.all([
 			writeFile(join(files, 'c-video.webm'), Buffer.from(bytes.audible)),
 			writeFile(join(files, 'd-silent.webm'), Buffer.from(bytes.silent))
@@ -416,5 +422,60 @@ test('gallery: audio controls, preview handoff and responsive sidebar', { timeou
 		assert.equal(await page.locator('.galleryListToggle').getAttribute('aria-expanded'), 'false');
 		await page.locator('.galleryListToggle').click();
 		assert.equal(await page.locator('.galleryListToggle').getAttribute('aria-expanded'), 'true');
+	});
+
+	await t.test('top bar follows the selected item across media types', async t => {
+		// 1x1 PNG
+		const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+		const bytes = await recordVideoFixtures();
+		await Promise.all([
+			writeFile(join(files, 'c-clip.webm'), Buffer.from(bytes.silent)),
+			writeFile(join(files, 'd-image.png'), Buffer.from(png, 'base64'))
+		]);
+		t.after(() => Promise.all(['c-clip.webm', 'd-image.png'].map(name => rm(join(files, name), { force: true }))));
+		const page = await openPage(t);
+		await visit(page);
+		const current = () => page.evaluate(() => ({
+			bar: document.querySelector('.rootGallery .galleryBarLeft')?.textContent.trim(),
+			row: document.querySelector('.rootGallery tr.selected')?.textContent.trim()
+		}));
+		// The bar must name the selected item and give its position in the gallery list
+		const shows = name => page.waitForFunction(name => {
+			const bar = document.querySelector('.rootGallery .galleryBarLeft');
+			const rows = [...document.querySelectorAll('.rootGallery .list tbody tr')];
+			const selected = rows.findIndex(row => row.classList.contains('selected'));
+			return !!bar && selected >= 0 && rows[selected].textContent.includes(name)
+				&& bar.textContent.trim().startsWith(`${selected + 1} / ${rows.length}`)
+				&& bar.querySelector('.galleryFileName')?.textContent === name;
+		}, name).catch(async error => {
+			assert.fail(`expected ${name}, got ${JSON.stringify(await current())} (${error.message.split('\n')[0]})`);
+		});
+		const select = name => page.locator('.rootGallery .list tbody tr', { hasText: name }).click();
+
+		await page.locator('a.preview[href="/c-clip.webm"]').click();
+		await shows('c-clip.webm');
+		await select('b-track.wav');
+		await shows('b-track.wav');
+		await page.locator('.galleryBar [data-action="close"]').click();
+		// Reopening on a video while only the audio card is on screen used to keep the audio file's name
+		await page.locator('a.preview[href="/c-clip.webm"]').click();
+		await shows('c-clip.webm');
+		await select('d-image.png');
+		await shows('d-image.png');
+		await select('b-track.wav');
+		await shows('b-track.wav');
+		await select('c-clip.webm');
+		await shows('c-clip.webm');
+
+		// Video volume changes are saved to the user cookie
+		await page.locator('.rootGallery video').evaluate(video => { video.volume = 0.6; });
+		await page.waitForFunction(() => JSON.parse(decodeURIComponent(
+			document.cookie.split('; ').find(cookie => cookie.startsWith('IVFi='))?.slice(5) || '{}'
+		)).gallery?.volume === 0.6);
+
+		// Image dimensions reach the info badge
+		await select('d-image.png');
+		await shows('d-image.png');
+		await page.waitForFunction(() => document.querySelector('.rootGallery .item-info-static')?.textContent.startsWith('1 x 1'));
 	});
 });
