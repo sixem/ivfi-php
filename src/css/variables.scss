@@ -1,13 +1,50 @@
 @use "sass:map";
 
-$text-color: rgb(255 255 255 / 86%);
-$accent-color: #819bff;
-$accent-color-light: #a3cbff;
-$divider-color: #121017;
-$surface-background: #0d0e11;
-$surface-border: rgb(48 48 48 / 22.7%);
-$success-color: #8bd6a5;
-$close-hover-background: #e81123;
+/*
+ * Theme colours
+ *
+ * Every `color-*` entry below (palette, root and gallery) becomes a CSS custom
+ * property on `:root` (see root.scss), so a theme can restyle the indexer by
+ * overriding it, for example `:root { --color-accent: #f90; }`. Gallery entries
+ * are prefixed: `--gallery-color-border`. Entries that point at another
+ * property follow it, while derived tints such as the selection backgrounds
+ * are their own properties.
+ */
+$palette: (
+  "color-text": rgb(255 255 255 / 86%),
+  "color-text-secondary": #d5d5d5,
+  "color-text-muted": #92929c,
+  "color-accent": #819bff,
+  "color-accent-light": #a3cbff,
+  "color-divider": #121017,
+  "color-background": #000,
+  "color-background-popup": #08090a,
+  "color-surface-background": #0d0e11,
+  "color-surface-border": rgb(48 48 48 / 22.7%),
+  "color-scrollbar-track": #131315,
+  "color-success": #8bd6a5,
+  "color-error": #ff6969,
+  "color-highlight": #ffe581,
+  "color-close-hover-background": #e81123
+);
+
+/* Reads a theme colour (as `var(--key)`) */
+@function theme($key) {
+  @if not map.has-key($palette, $key) {
+    @error "Unknown theme colour: #{$key}";
+  }
+
+  @return var(--#{$key});
+}
+
+$text-color: theme("color-text");
+$accent-color: theme("color-accent");
+$accent-color-light: theme("color-accent-light");
+$divider-color: theme("color-divider");
+$surface-background: theme("color-surface-background");
+$surface-border: theme("color-surface-border");
+$success-color: theme("color-success");
+$close-hover-background: theme("color-close-hover-background");
 
 /* Root values */
 $root: (
@@ -20,12 +57,12 @@ $root: (
   "color-a-parent": #ffcc61,
   "color-body": $text-color,
   "color-border-main": #19191d,
-  "color-background-body": #000,
-  "color-background-table": #000,
+  "color-background-body": theme("color-background"),
+  "color-background-table": theme("color-background"),
   "color-header-table": $text-color,
   "color-background-table-hover": rgb(23 26 40 / 55%),
-  "color-background-table-selected": rgba($accent-color, 0.16),
-  "color-background-table-selected-hover": rgba($accent-color, 0.24)
+  "color-background-table-selected": rgba(map.get($palette, "color-accent"), 0.16),
+  "color-background-table-selected-hover": rgba(map.get($palette, "color-accent"), 0.24)
 );
 
 /* Gallery */
@@ -39,12 +76,12 @@ $gallery: (
   "color-list-item-selected": $text-color,
   "color-list-item-hover": $text-color,
   "color-background-overlay": rgb(4 4 4 / 80%),
-  "color-background-list-selected": map.get($root, "color-background-table-selected"),
-  "color-background-list-selected-hover": map.get($root, "color-background-table-selected-hover"),
-  "color-background-list-context": rgba($accent-color, 0.22),
-  "color-background-list-item-hover": map.get($root, "color-background-table-hover"),
-  "color-background-top-bar": #000,
-  "color-list-selected-border": map.get($root, "color-a-media"),
+  "color-background-list-selected": var(--color-background-table-selected),
+  "color-background-list-selected-hover": var(--color-background-table-selected-hover),
+  "color-background-list-context": rgba(map.get($palette, "color-accent"), 0.22),
+  "color-background-list-item-hover": var(--color-background-table-hover),
+  "color-background-top-bar": theme("color-background"),
+  "color-list-selected-border": var(--color-a-media),
   "width-list-selected-border": 5px
 );
 

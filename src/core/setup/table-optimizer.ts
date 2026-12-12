@@ -19,7 +19,7 @@ export const setupTableOptimizer = (): void =>
 
 
 	/* Called on row change, updates index properties (for media indexing) */
-	const onRowChange = (rows: Array<ITableRowMI>): void | boolean =>
+	const onRowChange = (rows: ArrayLike<ITableRowMI>): void | boolean =>
 	{
 		let mediaIndex = 0;
 

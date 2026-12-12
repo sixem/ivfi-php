@@ -44,11 +44,11 @@
     "build-dev": "webpack --config scripts/build/webpack.config.js --mode=development",
     "build-dev-watch": "webpack --config scripts/build/webpack.config.js --mode=development --watch",
     "make-standalone": "webpack --config scripts/build/webpack.config.js --mode=production && node ./scripts/make-standalone.js",
-    "lint": "eslint \"./src/core/**/*.ts\" \"scripts/**/*.js\" && stylelint \"./src/css/**/*.scss\"",
-    "test": "pnpm run lint && pnpm run build && node ./scripts/make-standalone.js && node --test scripts/test-standalone.js scripts/test-optimize.js scripts/test-encode-url.js scripts/test-archive-selection-totals.js scripts/test-archive.js scripts/test-dev.js",
+    "lint": "eslint \"./src/core/**/*.ts\" \"scripts/**/*.js\" \"tests/js/**/*.js\" && stylelint \"./src/css/**/*.scss\"",
+    "test": "pnpm run lint && pnpm run build && node ./scripts/make-standalone.js && node --test tests/js/standalone.test.js tests/js/optimize.test.js tests/js/encode-url.test.js tests/js/archive-selection-totals.test.js tests/js/archive.test.js tests/js/dev.test.js",
     "pack-release": "bash ./scripts/pack-release.sh",
-    "test:dev": "node --test scripts/test-dev.js scripts/test-dev-server.js scripts/test-dev-watch.js",
-    "test:gallery": "node --test scripts/test-gallery.js"
+    "test:dev": "node --test tests/js/dev.test.js tests/js/dev-server.test.js tests/js/dev-watch.test.js",
+    "test:gallery": "node --test tests/js/gallery.test.js"
   },
   "repository": {
     "type": "git",

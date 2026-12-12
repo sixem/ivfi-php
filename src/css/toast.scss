@@ -1,4 +1,3 @@
-@use "sass:map";
 @use "variables";
 @use "mixins";
 
@@ -15,7 +14,7 @@ html > body > .toast {
   padding: 12px;
   border: 2px solid variables.$divider-color;
   border-radius: 3px;
-  background: #000;
+  background: variables.theme("color-background");
   color: variables.$text-color;
   font: 400 0.8125rem / 1.45 Inter, sans-serif;
   box-shadow: 0 8px 24px rgb(0 0 0 / 70%);
@@ -173,7 +172,7 @@ html > body > .toast {
 
     &:hover,
     &:focus-visible {
-      background: map.get(variables.$root, "color-background-table-hover");
+      background: var(--color-background-table-hover);
     }
   }
 

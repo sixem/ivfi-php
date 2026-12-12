@@ -26,18 +26,18 @@ select {
 
 html {
   font-size: 100%;
-  scrollbar-color: #222 #131315;
+  scrollbar-color: #222 variables.theme("color-scrollbar-track");
 }
 
 html > body {
   font-size: 0.8125rem;
-  color: map.get(variables.$root, "color-body");
+  color: var(--color-body);
   position: relative;
   padding-top: calc(map.get(variables.$gallery, "height-top-bar") - 2px);
   margin: 0;
   cursor: auto;
-  scrollbar-color: #222 #131315;
-  background-color: map.get(variables.$root, "color-background-body");
+  scrollbar-color: #222 variables.theme("color-scrollbar-track");
+  background-color: var(--color-background-body);
 
   > div.navigateLoad {
     $spinner-size: 26px;
@@ -103,11 +103,11 @@ html > body {
         cursor: pointer;
 
         &.is-selected {
-          background-color: map.get(variables.$root, "color-background-table-selected");
+          background-color: var(--color-background-table-selected);
           box-shadow: inset 2px 0 variables.$accent-color;
 
           &:hover {
-            background-color: map.get(variables.$root, "color-background-table-selected-hover");
+            background-color: var(--color-background-table-selected-hover);
           }
         }
 
@@ -127,7 +127,7 @@ html > body {
       }
 
       &.directory > td > a {
-        color: map.get(variables.$root, "color-a-regular");
+        color: var(--color-a-regular);
       }
 
       &.parent {
@@ -136,7 +136,7 @@ html > body {
         }
 
         > td > a {
-          color: map.get(variables.$root, "color-a-parent");
+          color: var(--color-a-parent);
         }
       }
 
@@ -150,22 +150,22 @@ html > body {
         > td {
           > a {
             &:not(.preview) {
-              color: map.get(variables.$root, "color-a-file");
+              color: var(--color-a-file);
 
               &:visited {
-                color: map.get(variables.$root, "color-a-file-visited");
+                color: var(--color-a-file-visited);
               }
             }
 
             &.preview {
-              color: map.get(variables.$root, "color-a-media");
+              color: var(--color-a-media);
 
               &:hover {
-                color: map.get(variables.$root, "color-a-media-hover");
+                color: var(--color-a-media-hover);
               }
 
               &:visited {
-                color: map.get(variables.$root, "color-a-media-visited");
+                color: var(--color-a-media-visited);
               }
             }
           }
@@ -225,7 +225,7 @@ html > body {
     width: 100%;
     table-layout: fixed;
     border-spacing: 0;
-    background-color: map.get(variables.$root, "color-background-table");
+    background-color: var(--color-background-table);
 
     > thead > tr > th {
       @include mixins.fonting(
@@ -392,7 +392,7 @@ html > body {
       }
 
       > div.currentPageInfo > span.generationTime {
-        color: #ffe581;
+        color: variables.theme("color-highlight");
         font-weight: 500;
         font-feature-settings: "tnum";
       }
@@ -610,7 +610,7 @@ html > body {
     position: relative;
     overflow: hidden;
     padding-bottom: 10px;
-    background-color: map.get(variables.$root, "color-background-table");
+    background-color: var(--color-background-table);
     border-top: none;
   }
 
@@ -658,7 +658,7 @@ html > body {
   /* Top bar */
   > div.topBar {
     border-bottom: 2px solid variables.$divider-color;
-    background-color: #000;
+    background-color: variables.theme("color-background");
     box-shadow: 0 5px 10px rgb(0 0 0 / 70%);
     padding: 0;
     z-index: 2;
@@ -834,7 +834,7 @@ html > body {
   }
 
   &:not([is-loading]) > div.tableContainer > table > tbody > tr:not(.parent, .is-selected):hover {
-    background-color: map.get(variables.$root, "color-background-table-hover");
+    background-color: var(--color-background-table-hover);
   }
 
   /* Input selection */
@@ -861,7 +861,7 @@ html > body {
       width: auto;
       max-width: 960px;
       margin: 0 auto;
-      border: 2px solid map.get(variables.$root, "color-border-main");
+      border: 2px solid var(--color-border-main);
       margin-bottom: 20px;
     }
   }

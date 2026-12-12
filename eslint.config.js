@@ -46,15 +46,15 @@ export default tseslint.config(
 		}
 	},
 	{
-		/* Build, dev and test scripts are Node ES modules */
-		files: ['scripts/**/*.js'],
+		/* Build and dev scripts and the JS tests are Node ES modules */
+		files: ['scripts/**/*.js', 'tests/js/**/*.js'],
 		languageOptions: {
 			globals: { ...globals.node, ...globals.es2021, ...noCommonJs }
 		}
 	},
 	{
 		/* These also contain code that runs inside the page */
-		files: ['scripts/dev/client.js', 'scripts/test-gallery.js'],
+		files: ['scripts/dev/client.js', 'tests/js/gallery.test.js'],
 		languageOptions: {
 			globals: { ...globals.browser }
 		}

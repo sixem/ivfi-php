@@ -10,7 +10,7 @@ html > body > .tooltip {
   padding: 6px 9px;
   border: 2px solid variables.$surface-border;
   border-radius: 3px;
-  background: #08090a;
+  background: variables.theme("color-background-popup");
   color: variables.$text-color;
   font: 400 0.8125rem / 1.45 Inter, sans-serif;
   white-space: pre-line;
@@ -26,7 +26,7 @@ html > body > .tooltip {
     .tooltipTitle {
       padding-bottom: 8px;
       border-bottom: 2px solid variables.$surface-border;
-      color: #d5d5d5;
+      color: variables.theme("color-text-secondary");
     }
 
     dl {
@@ -38,7 +38,7 @@ html > body > .tooltip {
     }
 
     dt {
-      color: #92929c;
+      color: variables.theme("color-text-muted");
     }
 
     dd {

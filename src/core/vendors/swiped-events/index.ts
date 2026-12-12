@@ -5,6 +5,12 @@ interface WindowCustomEvents extends Window {
 	CustomEvent?: any;
 };
 
+declare global {
+	interface ElementEventMap {
+		swiped: SwipeEvent;
+	}
+}
+
 type SwipeEvent = CustomEvent<{
     // swipe direction
     dir: 'up' | 'down' | 'left' | 'right',

@@ -1,6 +1,7 @@
 import { onPageReplace } from './lifecycle';
 import { createIcon, IconName } from '../icons';
 import { createTooltip } from './tooltip';
+import type { TDomEventMap } from '../types';
 import '../../css/context-menu.scss';
 
 export type ContextMenuItem = {
@@ -35,8 +36,9 @@ export function createContextMenu(): ContextMenu
 	let anchorLayout: ResizeObserver = null;
 	const pressedKeys = new Set<string>();
 	const cleanups: Array<() => void> = [];
-	const listen = (target: EventTarget, type: string, handler: EventListener, capture = false) =>
+	const listen = <K extends keyof TDomEventMap>(target: EventTarget, type: K, listener: (event: TDomEventMap[K]) => void, capture = false) =>
 	{
+		const handler = listener as EventListener;
 		target.addEventListener(type, handler, capture);
 		cleanups.push(() => target.removeEventListener(type, handler, capture));
 	};

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { chromium } from 'playwright-core';
-import { startServer } from './dev/server.js';
+import { startServer } from '../../scripts/dev/server.js';
 
 // Generate real, seekable media without checking binary fixtures into the repository.
 function audioFixture()
@@ -34,7 +34,7 @@ test('gallery: audio controls, preview handoff and responsive sidebar', { timeou
 	const wav = audioFixture();
 	await Promise.all(['a-track.wav', 'b-track.wav'].map(name => writeFile(join(files, name), wav)));
 	const server = await startServer({ files, port: 0, php: process.env.PHP_BINARY || 'php',
-		buildDir: fileURLToPath(new URL('../build', import.meta.url)) });
+		buildDir: fileURLToPath(new URL('../../build', import.meta.url)) });
 	t.after(() => server.close());
 	server.update();
 	const origin = `http://127.0.0.1:${server.port}`;

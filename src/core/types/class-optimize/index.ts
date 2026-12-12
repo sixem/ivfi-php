@@ -33,7 +33,7 @@ export type TOptimizeOptions = {
 	padding?: number;
 	on?: boolean | null | {
 		rowChange?: (
-			rows: Array<ITableRowMI>
+			rows: ArrayLike<ITableRowMI>
 		) => boolean | void;
 	};
 };

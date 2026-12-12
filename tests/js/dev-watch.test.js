@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import webpack from 'webpack';
-import WatchTypeScriptPlugin from './build/watch-typescript.js';
+import WatchTypeScriptPlugin from '../../scripts/build/watch-typescript.js';
 
 const require = createRequire(import.meta.url);
 

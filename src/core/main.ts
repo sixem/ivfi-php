@@ -184,9 +184,9 @@ eventHooks.listen(selector.use('TABLE') as HTMLElement, 'click', 'sortClick', (e
 			/* Check for a index property, use as index if found */
 			if(parent._mediaIndex) index = parent._mediaIndex;
 		} else {
-			(selector.use('TABLE') as HTMLElement).querySelectorAll(
+			(selector.use('TABLE') as HTMLElement).querySelectorAll<HTMLAnchorElement>(
 				'tr.file:not(.filtered) a.preview'
-			).forEach((element: HTMLAnchorElement, i: number) =>
+			).forEach((element, i) =>
 			{
 				if(eventTarget === element) index = i;
 			});

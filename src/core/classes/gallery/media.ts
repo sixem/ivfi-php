@@ -489,8 +489,8 @@ export class GalleryMedia
 
 				this.host.setBusy(false);
 
-				this.host.container.querySelectorAll(':scope > div.galleryContent > div.media > div.wrapper img, \
-					:scope > div.galleryContent > div.media > div.wrapper video').forEach((element: HTMLElement) =>
+				this.host.container.querySelectorAll<HTMLElement>(':scope > div.galleryContent > div.media > div.wrapper img, \
+					:scope > div.galleryContent > div.media > div.wrapper video').forEach(element =>
 				{
 					if(element instanceof HTMLVideoElement) this.disposeVideo(element);
 					else element.style.display = 'none';

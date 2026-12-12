@@ -1,6 +1,7 @@
 import { createIcon } from '../../icons';
 import { releaseMedia } from '../../helpers/media';
 import { downloadFile } from '../../modules/file-actions';
+import type { TDomEventMap } from '../../types';
 import '../../../css/audio.scss';
 
 type AudioOptions = {
@@ -91,8 +92,8 @@ export class AudioCard
 		this.media.hidden = true;
 		this.media.volume = Math.max(0, Math.min(1, options.volume));
 		root.append(this.media);
-		const listen = (target: EventTarget, type: string, listener: (event: Event) => void) =>
-			target.addEventListener(type, listener, { signal: this.listeners.signal });
+		const listen = <K extends keyof TDomEventMap>(target: EventTarget, type: K, listener: (event: TDomEventMap[K]) => void) =>
+			target.addEventListener(type, listener as EventListener, { signal: this.listeners.signal });
 		listen(this.playButton, 'click', () => this.toggle());
 		listen(this.expand, 'click', () => this.options.onExpand?.());
 		listen(this.download, 'click', () => downloadFile(options.src, options.name));
@@ -124,9 +125,9 @@ export class AudioCard
 			this.updateTime();
 		});
 		listen(this.seekInput, 'blur', () => { this.scrubbing = false; this.updateTime(); });
-		for(const type of ['loadedmetadata', 'durationchange', 'timeupdate', 'seeked'])
+		for(const type of ['loadedmetadata', 'durationchange', 'timeupdate', 'seeked'] as const)
 			listen(this.media, type, () => this.updateTime());
-		for(const type of ['loadedmetadata', 'durationchange']) listen(this.media, type, () => this.updateBitrate());
+		for(const type of ['loadedmetadata', 'durationchange'] as const) listen(this.media, type, () => this.updateBitrate());
 		this.media.addEventListener('loadedmetadata', () =>
 		{
 			if(options.startTime > 0) this.seek(options.startTime);
@@ -135,7 +136,7 @@ export class AudioCard
 		listen(this.media, 'play', () => { this.updateState(); this.startFrames(); });
 		listen(this.media, 'playing', () => { this.waiting = false; this.updateState(); this.startFrames(); });
 		listen(this.media, 'waiting', () => { this.waiting = true; this.updateState(); this.stopFrames(); });
-		for(const type of ['pause', 'ended']) listen(this.media, type, () =>
+		for(const type of ['pause', 'ended'] as const) listen(this.media, type, () =>
 		{
 			this.playRequest++;
 			this.waiting = false;
@@ -166,7 +167,7 @@ export class AudioCard
 		listen(window, 'pagehide', () => this.pause());
 		listen(this.reducedMotion, 'change', () => { this.stopFrames(); this.startFrames(); this.draw(); });
 		/* Native range/button keys must not seek or navigate the gallery as well. */
-		for(const type of ['keydown', 'keyup']) listen(root, type, (event: KeyboardEvent) =>
+		for(const type of ['keydown', 'keyup'] as const) listen(root, type, (event: KeyboardEvent) =>
 		{
 			if(event.key !== 'Escape') event.stopPropagation();
 		});

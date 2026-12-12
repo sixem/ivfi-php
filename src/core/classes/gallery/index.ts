@@ -421,12 +421,12 @@ export default class galleryClass
 
 			if(index !== this.data.selected.index || !this.media.ready || this.media.hasVideoPreview(index) || this.media.hasAudioPreview(index))
 			{
-				const elements: NodeList = this.container.querySelectorAll(
+				const elements = this.container.querySelectorAll<HTMLElement>(
 					':scope > div.galleryContent > div.media > div.wrapper img, \
 					:scope > div.galleryContent > div.media > div.wrapper video'
 				);
 
-				elements.forEach((element: HTMLElement) =>
+				elements.forEach(element =>
 				{
 					element.style.display = 'none';
 				});

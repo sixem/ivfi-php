@@ -228,9 +228,9 @@ main.dates.apply = (offset: MComponentMain.TDateOffset, format = true) =>
 	const dateFormat: Array<string> = config.get('format.date');
 	const dateSelector = 'tr.directory > td:nth-child(2), tr.file > td[data-raw]:nth-child(2)';
 
-	(selector.use('TABLE') as HTMLElement).querySelectorAll(
+	(selector.use('TABLE') as HTMLElement).querySelectorAll<HTMLTableCellElement>(
 		dateSelector
-	).forEach((item: HTMLTableCellElement) =>
+	).forEach(item =>
 	{
 		const timestamp: number = parseInt(item.getAttribute('data-raw'));
 
@@ -432,10 +432,10 @@ main.getTableItems = () =>
 /**
  * Sorts a column
  */
-main.sortTableColumn = (target: HTMLTableCellElement) =>
+main.sortTableColumn = (target: HTMLElement) =>
 {
-	const parent: HTMLTableCellElement = target.closest('th');
-	const column: MComponentMain.ISortRow = !(target.tagName === 'TH') ? parent : target;
+	/* `closest` includes the element itself, so this is the header cell for both the cell and its text */
+	const column: MComponentMain.ISortRow = target.closest('th');
 	const columnIndex: number = DOM.getIndex(column);
 
 	const optimizer = data.instances.optimize.main;
@@ -480,7 +480,7 @@ main.sortTableColumn = (target: HTMLTableCellElement) =>
 		indicator.classList.remove('up', 'down', 'visible');
 	});
 
-	parent.querySelector(':scope > span.sortingIndicator').classList.add(
+	column.querySelector(':scope > span.sortingIndicator').classList.add(
 		column.asc ? 'down' : 'up', 'visible'
 	);
 
