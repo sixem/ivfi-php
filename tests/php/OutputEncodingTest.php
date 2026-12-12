@@ -173,6 +173,14 @@ final class OutputEncodingTest extends TestCase
         }
     }
 
+    public function testBreadcrumbsDecodeFolderNamesButNotThePrefix(): void
+    {
+        $this->fixture('a%20b c');
+        $page = $this->render('/' . rawurlencode('a%20b c') . '/', '/files%20v2');
+        self::assertSame('files%20v2', $page->evaluate('string(//div[@class="path"]/a[2])'));
+        self::assertSame('/a%20b c/', $page->evaluate('string(//div[@class="path"]/a[3])'));
+    }
+
     public function testZeroFileNameUnderProxyPrefix(): void
     {
         $this->fixture('0', 'zero');

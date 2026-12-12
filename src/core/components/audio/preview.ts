@@ -74,7 +74,7 @@ export class AudioPreview
 		if(this.anchor !== anchor || !anchor.isConnected || !this.options.available()) return;
 		this.card = new AudioCard({
 			src: anchor.href,
-			name: anchor.closest('td')?.dataset.raw ?? anchor.textContent,
+			name: anchor.closest('td')?.dataset.raw || anchor.textContent.trim(),
 			volume: this.options.volume(),
 			bytes: Number(anchor.closest('tr')?.children[2]?.getAttribute('data-raw')),
 			onExpand: this.options.onExpand ? () => this.options.onExpand(anchor) : undefined

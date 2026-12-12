@@ -29,9 +29,11 @@ export const setupSinglePageNavigation = (): void =>
 			isNavigating = true;
 		}
 		
-		/* Directory links already carry the encoded path. Keep a single slash for the root. */
-		const path = location.replace(/^\/+|\/+$/g, '');
-		const nextLocation = path ? `/${path}/` : '/';
+		/* Directory links already carry the encoded path. Normalize only the path:
+		 * a processor may append a query or fragment, which must stay after the slash. */
+		const end = location.search(/[?#]/);
+		const path = (end < 0 ? location : location.slice(0, end)).replace(/^\/+|\/+$/g, '');
+		const nextLocation = (path ? `/${path}/` : '/') + (end < 0 ? '' : location.slice(end));
 
 		/* Avoid any new previews */
 		data.preview.isLoadable = false;

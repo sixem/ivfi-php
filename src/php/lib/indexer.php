@@ -170,8 +170,11 @@ class Indexer extends Helpers
     $sourceDirectory = $this->path . '/';
     foreach(['files', 'directories'] as $group)
     {
+      if(!is_array($data[$group] ?? null)) continue;
       foreach($data[$group] as &$item)
       {
+        // Entries a processor added or reshaped keep whatever URL it gave them.
+        if(!is_string($item[0] ?? null) || !is_string($item['url'] ?? null)) continue;
         // Use the scanned path: processors can rename, reorder or duplicate entries.
         $name = substr($item[0], strrpos($item[0], '/') + 1);
         if($item[0] !== $sourceDirectory . $name) continue;
@@ -382,6 +385,8 @@ class Indexer extends Helpers
 
     /** Parent variables */
     $parentDirectory = dirname($directory);
+    /* On Windows, dirname() returns '\' for a top-level folder. */
+    if(DIRECTORY_SEPARATOR === '\\') $parentDirectory = str_replace('\\', '/', $parentDirectory);
     $parentHref = $this->directoryHref(Helpers::encodeUrlPath($parentDirectory));
 
     if($this->pathPrepend)
@@ -630,10 +635,12 @@ class Indexer extends Helpers
     $path = $this->directoryHref(Helpers::encodeUrlPath($path));
 
     $items = explode('/', ltrim($path, '/'));
+    /* The public prefix is configured text, not an encoded scanned name. */
+    $prefixSegments = $this->pathPrepend === '' ? 0 : substr_count($this->pathPrepend, '/');
 
     foreach($items as $i => $p)
     {
-      $i++; $text = (($i !== 1 ? '/' : '') . rawurldecode($p));
+      $i++; $text = (($i !== 1 ? '/' : '') . ($i > $prefixSegments ? rawurldecode($p) : $p));
 
       if($text === '/')
       {
