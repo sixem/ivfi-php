@@ -83,7 +83,7 @@ export default class optimizeClass
 
 		this.enabled = false;
 		this.setup();
-	}
+	};
 
 	/**
 	 * Initiate the variables and set required data
@@ -187,7 +187,7 @@ export default class optimizeClass
 		this.attemptRefresh();
 
 		return this.initiated;
-	}
+	};
 
 	/**
 	 * Called after table manipulation
@@ -279,7 +279,7 @@ export default class optimizeClass
 		this.attemptRefresh();
 
 		return true;
-	}
+	};
 
 	public setVisibleFlag = (item: TOptimizeRowItem, state: boolean): boolean =>
 	{
@@ -287,7 +287,7 @@ export default class optimizeClass
 		this.activeHasChanged = true;
 
 		return state;
-	}
+	};
 
 	/** Remeasure rows when a font finishes loading after optimization started. */
 	public remeasure = (): void =>
@@ -316,7 +316,7 @@ export default class optimizeClass
 			if(filter !== null && filter !== undefined) container.setAttribute('is-active-filter', filter);
 		}
 		this.refactor();
-	}
+	};
 
 	/**
 	 * Calculates the active index range
@@ -331,7 +331,7 @@ export default class optimizeClass
 		const limit: number = (start + (margin * 2)) + negative;
 
 		return [start, limit];
-	}
+	};
 
 	/**
 	 * Gets the active rows and their indexes from stored rows
@@ -363,7 +363,7 @@ export default class optimizeClass
 		}
 
 		return this.activeData;
-	}
+	};
 
 	/**
 	 * Scans the structure for the closest element from origin
@@ -381,7 +381,7 @@ export default class optimizeClass
 		}
 
 		return index;
-	}
+	};
 
 	/**
 	 * Find index relative to the active rows
@@ -403,7 +403,7 @@ export default class optimizeClass
 		}
 
 		return relative;
-	}
+	};
 
 	private onFocusOut = (): void =>
 	{
@@ -411,7 +411,7 @@ export default class optimizeClass
 		this.focusVersion++;
 		this.rangeVersion = -1;
 		this.attemptRefresh();
-	}
+	};
 
 	private onFocus = (event: FocusEvent): void =>
 	{
@@ -419,7 +419,7 @@ export default class optimizeClass
 		this.focusVersion++;
 		this.rangeVersion = -1;
 		this.attemptRefresh();
-	}
+	};
 
 	private setRows = (index: number, rows: TOptimizeRowItem[], margin: number, applied: () => void): void =>
 	{
@@ -463,7 +463,7 @@ export default class optimizeClass
 			}
 		});
 		applied();
-	}
+	};
 
 	/**
 	 * Hides rows that are out of view - called on scroll, resize and so on
@@ -497,7 +497,7 @@ export default class optimizeClass
 				this.setRows(index, activeRows, margin, () => resolve(refreshId));
 			}, 0);
 		});
-	}
+	};
 
 	public attemptRefresh = (): void =>
 	{
@@ -518,7 +518,7 @@ export default class optimizeClass
 				this.attemptRefresh();
 			}
 		});
-	}
+	};
 
 	public destroy = (): void =>
 	{
@@ -528,5 +528,5 @@ export default class optimizeClass
 		if(this.timer !== null) clearTimeout(this.timer);
 		this.table.removeEventListener('focusin', this.onFocus);
 		this.table.removeEventListener('focusout', this.onFocusOut);
-	}
+	};
 }

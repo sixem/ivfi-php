@@ -29,7 +29,7 @@ export async function startServer({ port, files, php, buildDir, onExit = () => {
 		const { stdout } = await execute(php, ['-r', 'echo PHP_VERSION_ID;'], { timeout: 10000 });
 		if(Number(stdout) < 80000 || !/^\d+$/.test(stdout)) throw new Error('PHP 8.0 or newer is required.');
 	} catch(error) {
-		throw new Error(`Cannot run PHP (${php}): ${error.message} Install PHP 8+ or use --php <executable>.`);
+		throw new Error(`Cannot run PHP (${php}): ${error.message} Install PHP 8+ or use --php <executable>.`, { cause: error });
 	}
 	let backend, backendPort, ready = false, closing = false, revision = randomUUID();
 	const clients = new Set();
@@ -186,7 +186,7 @@ export async function startServer({ port, files, php, buildDir, onExit = () => {
 		});
 	} catch(error) {
 		await close();
-		if(error.code === 'EADDRINUSE') throw new Error(`Port ${port} is already in use. Stop the other server or choose --port <number>.`);
+		if(error.code === 'EADDRINUSE') throw new Error(`Port ${port} is already in use. Stop the other server or choose --port <number>.`, { cause: error });
 		throw error;
 	}
 	return {

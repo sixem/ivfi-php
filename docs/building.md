@@ -4,7 +4,7 @@
 
 <br/>
 
-Use Node 20 or newer and `pnpm`. Node 24 is recommended (`.nvmrc`).
+Use Node 22.13 or newer and `pnpm`. Node 24 is recommended (`.nvmrc`).
 
 **Clone repository and install dependencies:**
 ```bash

@@ -43,7 +43,7 @@ See [setup](docs/setup.md) for standalone and Docker options, [configuration](do
 
 ## Development
 
-With Node 20+, pnpm and PHP 8+ installed:
+With Node 22.13+, pnpm and PHP 8+ installed:
 
 ```sh
 pnpm install

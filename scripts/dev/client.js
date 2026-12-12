@@ -1,4 +1,3 @@
-/* eslint-env browser */
 (() => {
 	let revision = document.currentScript.dataset.revision;
 	let events, reloading = false, updates = Promise.resolve();

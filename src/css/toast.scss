@@ -181,7 +181,7 @@ html > body > .toast {
     display: none !important;
   }
 
-  @media (width <= 480px) {
+  @media (max-width: 480px) {
     width: calc(100% - 32px);
   }
 

@@ -105,7 +105,7 @@ export class AudioPreview
 		overlay.style.left = `${Math.max(12, Math.min(left, innerWidth - bounds.width - 12))}px`;
 		overlay.style.top = `${Math.max(12, Math.min(row.top, innerHeight - bounds.height - 12))}px`;
 		void this.card.play(true);
-	}
+	};
 
 	private scheduleHide = (): void =>
 	{
@@ -115,7 +115,7 @@ export class AudioPreview
 		{
 			if(!this.overlay?.contains(document.activeElement) || !document.activeElement.matches(':focus-visible')) this.hide();
 		}, 240);
-	}
+	};
 
 	public has = (src: string): boolean =>
 		!!this.card && !!src && this.anchor?.href === new URL(src, document.baseURI).href;
@@ -132,7 +132,7 @@ export class AudioPreview
 		this.hide();
 		if(playing) void card.play();
 		return card;
-	}
+	};
 
 	public hide = (): void =>
 	{
@@ -144,12 +144,12 @@ export class AudioPreview
 		this.anchor = null;
 		this.overlay?.remove();
 		this.overlay = null;
-	}
+	};
 
 	public destroy = (): void =>
 	{
 		this.hide();
 		this.listeners.abort();
 		this.visibility.disconnect();
-	}
+	};
 }

@@ -109,8 +109,7 @@ html > body > dialog.dialog {
     > .dialogBody {
       min-width: 0;
       min-height: 0;
-      overflow-x: hidden;
-      overflow-y: auto;
+      overflow: hidden auto;
       overscroll-behavior: contain;
       padding: 12px 16px 8px;
       font-size: 0.8125rem;
@@ -136,7 +135,7 @@ html > body > dialog.dialog {
     font-size: 0.8125rem;
     font-weight: 500;
 
-    @media (width <= 380px) {
+    @media (max-width: 380px) {
       flex-basis: 100%;
     }
   }

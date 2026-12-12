@@ -44,7 +44,7 @@ export class AudioCard
 	private audioContext: AudioContext = null;
 	private source: MediaElementAudioSourceNode = null;
 	private analyser: AnalyserNode = null;
-	private frequencies: Uint8Array = null;
+	private frequencies: Uint8Array<ArrayBuffer> = null;
 	private bins: number[] = [];
 	private readonly levels = new Float32Array(64);
 	private readonly magnitudes = new Float32Array(64);
@@ -190,7 +190,7 @@ export class AudioCard
 		this.expand.hidden = true;
 		this.options.onExpand = undefined;
 		this.updateBitrate();
-	}
+	};
 
 	private restoreAutoplayVolume = (): void =>
 	{
@@ -199,7 +199,7 @@ export class AudioCard
 		this.media.muted = false;
 		this.updateVolume();
 		this.updateState();
-	}
+	};
 
 	private resumeAnalysis = (): void =>
 	{
@@ -228,7 +228,7 @@ export class AudioCard
 			}
 		}
 		void this.audioContext?.resume().catch(() => {});
-	}
+	};
 
 	public play = async (autoplay = false): Promise<void> =>
 	{
@@ -254,36 +254,36 @@ export class AudioCard
 			this.status.textContent = this.media.error ? 'Audio unavailable' : 'Press Play to start';
 			this.updatePlayButton();
 		}
-	}
+	};
 
 	public pause = (): void =>
 	{
 		this.playRequest++;
 		this.media.pause();
 		this.stopFrames();
-	}
+	};
 
-	public toggle = (): void => { if(this.media.paused) void this.play(); else this.pause(); }
+	public toggle = (): void => { if(this.media.paused) void this.play(); else this.pause(); };
 
 	public setVolume = (volume: number): void =>
 	{
 		this.autoplayMuted = false;
 		this.media.volume = Math.max(0, Math.min(1, volume));
 		this.media.muted = this.media.volume === 0;
-	}
+	};
 
 	public seek = (seconds: number): void =>
 	{
 		if(!Number.isFinite(this.media.duration) || this.media.duration <= 0 || !Number.isFinite(seconds)) return;
 		this.media.currentTime = Math.max(0, Math.min(this.media.duration, seconds));
-	}
+	};
 
 	private updatePlayButton = (): void =>
 	{
 		const paused = this.media.paused;
 		this.playButton.setAttribute('aria-label', paused ? 'Play audio' : 'Pause audio');
 		this.playButton.replaceChildren(createIcon(paused ? 'play' : 'pause'));
-	}
+	};
 
 	private updateState = (): void =>
 	{
@@ -292,7 +292,7 @@ export class AudioCard
 		this.status.textContent = this.waiting ? 'Buffering…' : !this.media.paused ? (this.autoplayMuted ? 'Muted' : 'Playing')
 			: this.media.ended ? 'Finished' : this.media.readyState === 0 ? 'Loading audio…'
 				: this.media.currentTime > 0 ? 'Paused' : 'Ready to play';
-	}
+	};
 
 	private updateVolume = (): void =>
 	{
@@ -303,7 +303,7 @@ export class AudioCard
 		this.muteButton.replaceChildren(createIcon(muted ? 'volume-off' : 'volume'));
 		this.muteButton.setAttribute('aria-label', muted ? 'Unmute audio' : 'Mute audio');
 		this.muteButton.setAttribute('aria-pressed', String(muted));
-	}
+	};
 
 	private updateTime = (time = this.media.currentTime): void =>
 	{
@@ -320,7 +320,7 @@ export class AudioCard
 		const valueText = `${label} of ${durationLabel}`;
 		if(this.seekInput.getAttribute('aria-valuetext') !== valueText) this.seekInput.setAttribute('aria-valuetext', valueText);
 		this.seekInput.style.setProperty('--audio-progress', `${available ? time / duration * 100 : 0}%`);
-	}
+	};
 
 	private updateBitrate = (): void =>
 	{
@@ -331,7 +331,7 @@ export class AudioCard
 		this.bitrate.hidden = !available;
 		this.bitrate.textContent = available ? `≈${kbps} kbps` : '';
 		if(available) this.bitrate.setAttribute('aria-label', `Approximate average bitrate: ${kbps} kilobits per second`);
-	}
+	};
 
 	private measure = (): void =>
 	{
@@ -353,7 +353,7 @@ export class AudioCard
 			this.stroke.addColorStop(1, '#628ca500');
 		}
 		this.draw();
-	}
+	};
 
 	/** Fine, centered bars with quick attacks and a gentler release. */
 	private draw = (): void =>
@@ -404,7 +404,7 @@ export class AudioCard
 		context.lineWidth = barWidth;
 		context.lineCap = 'round';
 		context.stroke();
-	}
+	};
 
 	private startFrames = (): void =>
 	{
@@ -421,9 +421,9 @@ export class AudioCard
 			this.frame = requestAnimationFrame(tick);
 		};
 		this.frame = requestAnimationFrame(tick);
-	}
+	};
 
-	private stopFrames = (): void => { cancelAnimationFrame(this.frame); this.frame = 0; }
+	private stopFrames = (): void => { cancelAnimationFrame(this.frame); this.frame = 0; };
 
 	public dispose = (): void =>
 	{
@@ -437,5 +437,5 @@ export class AudioCard
 		void this.audioContext?.close().catch(() => {});
 		releaseMedia(this.media);
 		this.element.remove();
-	}
+	};
 }

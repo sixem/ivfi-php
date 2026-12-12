@@ -161,7 +161,7 @@ export default class galleryClass
 		this.defaults = data;
 
 		return this.defaults;
-	}
+	};
 
 	/**
 	 * Initiates the class
@@ -227,7 +227,7 @@ export default class galleryClass
 			this.useOptimzer(this.table);
 		}
 
-	}
+	};
 
 
 	/**
@@ -247,7 +247,7 @@ export default class galleryClass
 		}, height);
 
 		return height > window.innerHeight;
-	}
+	};
 
 	/**
 	 * Encodes a URL
@@ -262,7 +262,7 @@ export default class galleryClass
 	{
 		return items.filter((item: { name: string }): boolean =>
 			identifyExtension(item.name, this.options.extensions) !== null);
-	}
+	};
 
 
 	/**
@@ -296,7 +296,7 @@ export default class galleryClass
 		outer.parentNode.removeChild(outer);
 
 		return scrollbarWidth;
-	}
+	};
 
 	/**
 	 * Limits the body (hides overflow etc.)
@@ -345,7 +345,7 @@ export default class galleryClass
 				'padding-right': 'unset'
 			});
 		}
-	}
+	};
 
 	/**
 	 * Checks for an active gallery DOM element
@@ -355,7 +355,7 @@ export default class galleryClass
 		this.container = document.body.querySelector(':scope > div.rootGallery');
 
 		return this.container ? true: false;
-	}
+	};
 
 	/**
 	 * Shows or hides the gallery
@@ -460,7 +460,7 @@ export default class galleryClass
 
 			this.optimize.attemptRefresh();
 		}
-	}
+	};
 
 	/**
 	 * Sets the busy state (while loading images/videos)
@@ -486,7 +486,7 @@ export default class galleryClass
 		}
 
 		return this.data.busy;
-	}
+	};
 
 	/**
 	 * Enables the optimizer (performance mode) on the gallery list
@@ -563,7 +563,7 @@ export default class galleryClass
 		});
 
 		return this.optimize;
-	}
+	};
 
 
 	/**
@@ -612,7 +612,7 @@ export default class galleryClass
 
 			wrapper.style.setProperty('--width-list', `${width}px`);
 		}
-	}
+	};
 
 
 	/**
@@ -718,7 +718,7 @@ export default class galleryClass
 
 			return true;
 		}
-	}
+	};
 
 
 	/**
@@ -744,7 +744,7 @@ export default class galleryClass
 		}
 
 		return adjusted;
-	}
+	};
 
 
 	/**
@@ -780,7 +780,6 @@ export default class galleryClass
 		this.media.audioCard?.dispose();
 		this.media.audioCard = null;
 		const request = this.media.request;
-		let item = null;
 
 		const contentContainer: HTMLElement = this.container.querySelector(':scope > div.galleryContent');
 
@@ -793,7 +792,7 @@ export default class galleryClass
 			table: HTMLElement = list.querySelector('table'),
 			element: HTMLElementExtend = table.querySelector(`tr:nth-child(${index + 1})`);
 
-		item = this.items[index];
+		const item = this.items[index];
 
 		const encodedItemSource = this.encodeUrl(item.url);
 		const audioStartTime = this.media.audioResume?.src === encodedItemSource ? this.media.audioResume.time : 0;
@@ -846,7 +845,7 @@ export default class galleryClass
 
 
 		return this.media.load(index, item, encodedItemSource, audioStartTime, request);
-	}
+	};
 
 
 	/**
@@ -860,7 +859,7 @@ export default class galleryClass
 		this.data.boundEvents[id] = {
 			selector, events
 		};
-	}
+	};
 
 	/**
 	 * Unbinds gallery listeners (called on gallery hide)
@@ -890,7 +889,7 @@ export default class galleryClass
 		this.data.boundEvents = {};
 
 		eventHooks.trigger('galleryUnbound');
-	}
+	};
 
 	/**
 	 * Scrollbreak
@@ -898,7 +897,7 @@ export default class galleryClass
 	scrollBreak = (): void =>
 	{
 		this.data.scrollbreak = false;
-	}
+	};
 
 	/**
 	 * Toggles the visibility of the list of items
@@ -914,7 +913,7 @@ export default class galleryClass
 		this.update.layout();
 
 		return visible;
-	}
+	};
 
 	/**
 	 * Binds listeners (called on create, show etc.)
@@ -930,7 +929,7 @@ export default class galleryClass
 		eventHooks.trigger('galleryBound', true);
 
 		return this.container;
-	}
+	};
 
 	/**
 	 * Creates the gallery elements, populates the table etc.
@@ -940,5 +939,5 @@ export default class galleryClass
 		createGalleryDom(this);
 
 		callback(true);
-	}
+	};
 }

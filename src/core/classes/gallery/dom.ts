@@ -167,7 +167,7 @@ export const createGalleryDom = (gallery: galleryClass): void =>
 		{
 			content.style.setProperty('--gallery-list-size', `${width}px`);
 		}
-	} catch (e: unknown) {
+	} catch {
 		client.gallery.listWidth = false;
 
 		cookies.set(CookieKey, JSON.stringify(client), {

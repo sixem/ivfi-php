@@ -35,7 +35,7 @@ export class componentSettings
 		}
 
 		return false;
-	}
+	};
 
 	/**
 	 * Gather and apply settings
@@ -48,7 +48,7 @@ export class componentSettings
 
 		/** Call functions on settings applied */
 		data.layer.main.update();
-	}
+	};
 
 	/**
 	 * Close settings menu
@@ -56,7 +56,7 @@ export class componentSettings
 	close = (): void =>
 	{
 		if(this.open) createDialog().hide();
-	}
+	};
 
 	getSectionGallery = (section = create.section('gallery'), settings = 0) =>
 	{
@@ -119,7 +119,7 @@ export class componentSettings
 			settings,
 			section
 		};
-	}
+	};
 
 	getSectionMain = (section: HTMLElement = create.section('main', 'Appearance'), settings = 0) =>
 	{
@@ -198,7 +198,7 @@ export class componentSettings
 			settings,
 			section
 		};
-	}
+	};
 
 	/**
 	 * Show settings
@@ -229,5 +229,5 @@ export class componentSettings
 			selects.forEach(remove => remove());
 			this.open = false;
 		}
-	}
+	};
 }

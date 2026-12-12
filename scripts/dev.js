@@ -38,7 +38,7 @@ export async function readOptions(args, root = projectRoot)
 	try {
 		local = JSON.parse(await readFile(resolve(root, 'dev.config.local.json'), 'utf8'));
 	} catch(error) {
-		if(error.code !== 'ENOENT') throw new Error(`Cannot read dev.config.local.json: ${error.message}`);
+		if(error.code !== 'ENOENT') throw new Error(`Cannot read dev.config.local.json: ${error.message}`, { cause: error });
 	}
 	if(!local || Array.isArray(local) || typeof local !== 'object')
 		throw new Error('dev.config.local.json must contain a JSON object.');
@@ -56,7 +56,7 @@ export async function readOptions(args, root = projectRoot)
 		options.files = await realpath(resolve(root, options.files));
 		if(!(await stat(options.files)).isDirectory()) throw new Error('not a directory');
 	} catch(error) {
-		throw new Error(`Cannot use files directory ${options.files}: ${error.message}`);
+		throw new Error(`Cannot use files directory ${options.files}: ${error.message}`, { cause: error });
 	}
 	return options;
 }

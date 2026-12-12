@@ -23,7 +23,7 @@ $root: (
   "color-background-body": #000,
   "color-background-table": #000,
   "color-header-table": $text-color,
-  "color-background-table-hover": rgba(23 26 40 / 55%),
+  "color-background-table-hover": rgb(23 26 40 / 55%),
   "color-background-table-selected": rgba($accent-color, 0.16),
   "color-background-table-selected-hover": rgba($accent-color, 0.24)
 );

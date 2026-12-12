@@ -48,7 +48,7 @@ export class GalleryMedia
 		this.audioCard?.dispose();
 		for(const video of this.videoCleanup.keys()) this.disposeVideo(video);
 		this.gallery.container?.querySelectorAll('img').forEach(image => releaseMedia(image));
-	}
+	};
 
 	/**
 	 * Stops audio when the gallery is hidden, remembering the position to resume from
@@ -60,7 +60,7 @@ export class GalleryMedia
 		this.audioCard.dispose();
 		this.audioCard = null;
 		this.ready = false;
-	}
+	};
 
 	disposeVideo = (video: HTMLVideoElement): void =>
 	{
@@ -68,7 +68,7 @@ export class GalleryMedia
 		this.videoCleanup.delete(video);
 		if(this.pendingVideo === video) this.pendingVideo = null;
 		releaseMedia(video);
-	}
+	};
 
 	hasVideoPreview = (index: number): boolean =>
 	{
@@ -76,7 +76,7 @@ export class GalleryMedia
 		return preview?.element instanceof HTMLVideoElement
 			&& preview.src === this.gallery.items[index ?? this.gallery.data.selected.index]?.url
 			&& preview.element.readyState >= 2 && !preview.element.error && preview.element.isConnected;
-	}
+	};
 
 	hasAudioPreview = (index: number): boolean =>
 		!!data.preview.hasAudio?.(this.gallery.items[index ?? this.gallery.data.selected.index]?.url);
@@ -87,7 +87,7 @@ export class GalleryMedia
 		this.imageLoad?.abort();
 		this.imageLoad = null;
 		if(this.pendingVideo) this.disposeVideo(this.pendingVideo);
-	}
+	};
 
 	private loadImage = async (src: string) =>
 	{
@@ -111,7 +111,7 @@ export class GalleryMedia
 		{
 			if(this.imageLoad === controller) this.imageLoad = null;
 		}
-	}
+	};
 
 	/**
 	 * Constructs reverse search URLs
@@ -129,7 +129,7 @@ export class GalleryMedia
 		});
 
 		return reverseObj;
-	}
+	};
 
 	/**
 	 * Adds image reverse search options
@@ -167,7 +167,7 @@ export class GalleryMedia
 		this.gallery.container.querySelector(
 			':scope > div.galleryContent > div.media > div.wrapper > div.cover'
 		).append(container);
-	}
+	};
 
 	/**
 	 * Video functions
@@ -247,7 +247,7 @@ export class GalleryMedia
 				return false;
 			}
 		}
-	}
+	};
 
 	/**
 	 * Keeps the previous media visible until its replacement is ready.
@@ -393,7 +393,7 @@ export class GalleryMedia
 			source.src = src;
 			video.load();
 		}
-	}
+	};
 
 	/**
 	 * Loads the media for an item that has just been selected
@@ -502,5 +502,5 @@ export class GalleryMedia
 
 			return true;
 		}
-	}
+	};
 }

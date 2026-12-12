@@ -13,7 +13,7 @@ test('watch mode recovers when a type-only re-export fixes a compiler error', { 
 	const root = await mkdtemp(join(tmpdir(), 'ivfi-watch-types-'));
 	await mkdir(join(root, 'src/core/types'), { recursive: true });
 	const entry = join(root, 'src/core/main.ts'), definition = join(root, 'src/core/types/media.ts');
-	await writeFile(join(root, 'tsconfig.json'), JSON.stringify({ compilerOptions: { target: 'ES2018', module: 'ESNext', types: [] } }));
+	await writeFile(join(root, 'tsconfig.json'), JSON.stringify({ compilerOptions: { target: 'ES2020', module: 'ESNext', moduleResolution: 'Bundler', types: [] } }));
 	await writeFile(join(root, 'src/core/types/index.ts'), 'export * from "./media";');
 	await writeFile(definition, 'export type Media = { name: string };');
 	await writeFile(entry, 'import { Media } from "./types"; export const media: Media = { name: "track" };');
