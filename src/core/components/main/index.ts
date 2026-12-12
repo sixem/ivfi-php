@@ -313,54 +313,28 @@ main.dates.load = () =>
 	main.dates.apply(offsetData, update);
 };
 
-/**
- * Load sorting
- */
+/** Keep the visible arrow and accessible sort direction on the same header. */
+function setSortedColumn(column: MComponentMain.ISortRow, ascending: boolean): void
+{
+	const previous = column.parentElement.querySelector('th[aria-sort]');
+	if(previous)
+	{
+		previous.removeAttribute('aria-sort');
+		previous.querySelector('.sortingIndicator').classList.remove('visible', 'up', 'down');
+	}
+	column.asc = ascending;
+	column.setAttribute('aria-sort', ascending ? 'ascending' : 'descending');
+	column.querySelector('.sortingIndicator').classList.add('visible', ascending ? 'down' : 'up');
+}
+
+/** Restore the order used by the server, including saved user preferences. */
 main.sort.load = () =>
 {
-	if(config.exists('sorting') && config.get('sorting.enabled'))
-	{
-		const sortingTypes = config.get('sorting.types');
-
-		if(sortingTypes === 0 || sortingTypes === 1)
-		{
-			const asc = (config.get('sorting.order') === 'asc' ? true : false);
-			let index;
-
-			switch(config.get('sorting.sortBy'))
-			{
-				case 'name':
-					index = 0; break;
-				case 'modified':
-					index = 1; break;
-				case 'size':
-					index = 2; break;
-				default:
-					index = null;
-			}
-
-			if(index !== null)
-			{
-				const tableCell: MComponentMain.ISortRow = document.querySelectorAll(
-					'table th span[sortable]'
-				)[index].closest('th');
-
-				if(tableCell)
-				{
-					tableCell.asc = asc;
-
-					const indicator: HTMLElement = tableCell.querySelector(
-						':scope > span.sortingIndicator'
-					);
-
-					if(indicator)
-					{
-						indicator.classList.add(asc ? 'down' : 'up', 'visible');
-					}
-				}
-			}
-		}
-	}
+	if(!config.get('sorting.enabled')) return;
+	const index = ['name', 'modified', 'size'].indexOf(config.get('sorting.sortBy'));
+	const table = selector.use('TABLE') as HTMLTableElement;
+	const column = table.tHead.rows[0].cells[index];
+	if(column) setSortedColumn(column, config.get('sorting.order') === 'asc');
 };
 
 /**
@@ -472,17 +446,7 @@ main.sortTableColumn = (target: HTMLElement) =>
 		if(column.asc) rows.files.reverse();
 	}
 
-	column.asc = !column.asc;
-
-	document.body.querySelectorAll(':scope > div.tableContainer > table > \
-		thead > tr > th span.sortingIndicator').forEach((indicator) =>
-	{
-		indicator.classList.remove('up', 'down', 'visible');
-	});
-
-	column.querySelector(':scope > span.sortingIndicator').classList.add(
-		column.asc ? 'down' : 'up', 'visible'
-	);
+	setSortedColumn(column, !column.asc);
 
 	const client: TUserClient = user.get();
 

@@ -458,15 +458,7 @@ export default class galleryClass
 			if(bool === true && this.media.ready &&
 				video.style.display !== 'none')
 			{
-				let sourceMatch = false;
-
-				if(this.options.continue.video &&
-					Object.prototype.hasOwnProperty.call(this.options.continue.video, 'src'))
-				{
-					sourceMatch = video.querySelector('source').getAttribute('src') === this.options.continue.video.src;
-				}
-
-				if(this.options.continue.video && sourceMatch)
+				if(this.options.continue.video?.src === this.data.selected.src)
 				{
 					video.currentTime = this.options.continue.video.time;
 					this.options.continue.video = null;

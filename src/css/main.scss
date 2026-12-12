@@ -243,12 +243,25 @@ html > body {
         font-size: 0.625rem;
       }
 
-      > span[sortable] {
+      > button[sortable] {
+        appearance: none;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        letter-spacing: inherit;
+        text-transform: inherit;
         cursor: pointer;
-        text-decoration: none;
 
         &:hover {
           text-decoration: underline;
+        }
+
+        &:focus-visible {
+          outline: 2px solid currentcolor;
+          outline-offset: 2px;
         }
       }
 
@@ -496,6 +509,19 @@ html > body {
 
         &[data-error] {
           color: #e99a9a;
+        }
+      }
+
+      > .filterRegex {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        font-size: 0.75rem;
+        cursor: pointer;
+
+        > input {
+          margin: 0;
+          accent-color: variables.$accent-color;
         }
       }
 

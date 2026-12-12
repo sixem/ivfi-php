@@ -93,6 +93,7 @@ export class GalleryMedia
 	begin = (src: string): { request: number; audioStartTime: number } =>
 	{
 		this.cancelMediaLoad();
+		this.host.container.querySelector('.galleryVideoError')?.remove();
 		this.loaded = false;
 		this.card?.dispose();
 		this.card = null;
@@ -417,13 +418,31 @@ export class GalleryMedia
 		};
 		const error = (event: Event) =>
 		{
-			if(current() || (this.loaded && src === this.host.selected.src))
-			{
-				log.error('gallery', 'Failed to load video', src, event);
-				this.loaded = false;
-				this.host.setBusy(false);
-			}
+			const selected = current() || (loaded && this.loaded && src === this.host.selected.src);
 			this.disposeVideo(video);
+			if(!selected) return;
+
+			log.error('gallery', 'Failed to load video', src, event);
+			this.loaded = false;
+			this.host.setBusy(false);
+			this.host.itemShown(1);
+			this.host.applyDimensions(index);
+			wrapper.querySelectorAll('video').forEach(previous => this.disposeVideo(previous));
+			const panel = DOM.new('div', { class: 'galleryVideoError' });
+			const retry = DOM.new('button', { type: 'button', text: 'Retry' });
+			retry.addEventListener('click', () =>
+			{
+				this.host.clearContinueTime();
+				this.begin(src);
+				this.loadVideo(index, src, true);
+			});
+			panel.append(
+				DOM.new('p', { role: 'alert', text: 'Couldn’t play this video' }),
+				retry,
+				DOM.new('a', { href: src, download: this.host.item(index).name, text: 'Download original' })
+			);
+			wrapper.replaceChildren(panel);
+			wrapper.style.display = '';
 		};
 		const volumeChange = () =>
 		{
@@ -444,12 +463,26 @@ export class GalleryMedia
 		source.addEventListener('error', error);
 		video.addEventListener('volumechange', volumeChange);
 		if(reused) ready();
-		else
-		{
-			source.src = src;
-			video.load();
-		}
+		else video.load();
 	};
+
+	private loadVideo(index: number, src: string, retry = false): void
+	{
+		this.host.setBusy(true);
+		const wrapper = this.host.container.querySelector('.media > .wrapper') as HTMLElement;
+		let video = retry ? null : data.preview.takeVideo?.(this.host.item(index).url, wrapper);
+		if(!video)
+		{
+			const [player, source] = this.video.create(this.host.selected.ext);
+			// Chromium can reuse a failed media resource even for a new player.
+			// A fresh fragment changes its media cache key without changing the HTTP URL.
+			source.src = retry ? `${src}${src.includes('#') ? '&' : '#'}ivfi-retry=${this.request}` : src;
+			video = player;
+		}
+		video.style.display = 'none';
+		if(video.parentElement !== wrapper) wrapper.append(video);
+		this.showItem(1, video, src, index);
+	}
 
 	/**
 	 * Loads the media for an item that has just been selected
@@ -545,15 +578,7 @@ export class GalleryMedia
 		/* If selected item is a video */
 		if(type === 1)
 		{
-			/* Set busy state */
-			this.host.setBusy(true);
-
-			const wrapper = this.host.container.querySelector(':scope > div.galleryContent > div.media > div.wrapper') as HTMLElement;
-			const nextVideo = data.preview.takeVideo?.(item.url, wrapper) || this.video.create(this.host.selected.ext)[0];
-			nextVideo.style.display = 'none';
-			if(nextVideo.parentElement !== wrapper) wrapper.append(nextVideo);
-			this.showItem(1, nextVideo, encodedItemSource, index);
-
+			this.loadVideo(index, encodedItemSource);
 			return true;
 		}
 	};

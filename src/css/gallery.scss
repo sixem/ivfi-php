@@ -399,6 +399,35 @@ html > body > .rootGallery {
           width: 100%;
         }
 
+        > .galleryVideoError {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: center;
+          gap: 0.75rem;
+          text-align: center;
+
+          > p {
+            flex-basis: 100%;
+            margin: 0;
+          }
+
+          > button {
+            padding: 0.4rem 0.85rem;
+            border: 1px solid variables.$surface-border;
+            border-radius: 4px;
+            background: variables.$surface-background;
+            color: inherit;
+            font: inherit;
+            cursor: pointer;
+          }
+
+          > a {
+            color: var(--gallery-color-a-download);
+            text-decoration: underline;
+          }
+        }
+
         > .cover,
         > .cover > img,
         > .cover > video {

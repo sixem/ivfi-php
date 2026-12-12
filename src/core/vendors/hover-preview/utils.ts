@@ -1,4 +1,4 @@
-import { loadImage as loadDecodedImage, releaseMedia } from '../../helpers/media';
+import { loadImage as loadDecodedImage, playVideo, releaseMedia } from '../../helpers/media';
 import { clearPreviewVolumeIndicator, createPreviewVolumeIndicator, fitPreviewVolumeIndicator } from '../../helpers/previewUtils';
 import { encodeUrl } from '../../helpers/stringUtils';
 
@@ -224,7 +224,21 @@ export function loadVideo(src, callback)
 		this.data.on.onLoaded?.({ loaded: true, type: 'VIDEO', audible, element: video, src });
 		createPreviewVolumeIndicator(video, audible);
 	};
-	const error = () => { if(current()) callback(false); };
+	const error = () =>
+	{
+		if(!current()) return;
+		// A decode error on the last frames prevents the browser's native loop.
+		// Reload the same element to clear its terminal error and replay the usable part.
+		const remaining = video.duration - video.currentTime;
+		if(loaded && video.loop && video.error?.code === MediaError.MEDIA_ERR_DECODE
+			&& video.currentTime > 0 && remaining >= 0 && remaining <= Math.min(0.5, video.duration * 0.1))
+		{
+			video.load();
+			void playVideo(video, true, current);
+			return;
+		}
+		callback(false);
+	};
 	video.addEventListener('loadeddata', ready);
 	video.addEventListener('canplay', ready);
 	video.addEventListener('error', error);

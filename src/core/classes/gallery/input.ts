@@ -174,7 +174,7 @@ export const bindGalleryInput = (gallery: galleryClass): void =>
 	eventHooks.listen('body > div.rootGallery > div.galleryContent \
 		> div.media', 'click', 'mediaClick', (event: MouseEvent) =>
 	{
-		if((event.target as Element).closest('.audioCard, .galleryListToggle')) return;
+		if((event.target as Element).closest('.audioCard, .galleryListToggle, .galleryVideoError')) return;
 		/* Hide gallery if media background is clicked */
 		if(!['IMG', 'VIDEO', 'A'].includes((event.target as HTMLElement).tagName))
 		{

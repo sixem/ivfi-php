@@ -20,6 +20,10 @@ export const createFilterControls = (): void =>
 	filterIcon.classList.add('filterIcon');
 	filterInput.before(filterIcon);
 
+	const regex = document.querySelector<HTMLInputElement>('#directory-filter-regex');
+	regex.checked = false;
+	regex.addEventListener('change', () => componentFilter.apply(filterInput.value));
+
 	const collapseFilter = document.createElement('button');
 	collapseFilter.type = 'button';
 	collapseFilter.className = 'filterCollapse';
@@ -35,6 +39,7 @@ export const createFilterControls = (): void =>
 	closeFilter.addEventListener('click', () =>
 	{
 		filterInput.value = '';
+		regex.checked = false;
 		componentFilter.apply(null);
 		componentFilter.toggle();
 	});

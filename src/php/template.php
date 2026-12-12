@@ -115,19 +115,19 @@ $defaults = <%= defaultConfig %>;
       <table>
       <thead>
         <tr>
-          <th>
-            <span sortable="true" data-tooltip="Sort by filename">Filename</span>
-            <span class="sortingIndicator"></span>
+          <th scope="col">
+            <button type="button" sortable="true" data-tooltip="Sort by filename">Filename</button>
+            <span class="sortingIndicator" aria-hidden="true"></span>
           </th>
 
-          <th>
-            <span sortable="true" data-tooltip="Sort by modification date">Modified</span>
-            <span class="sortingIndicator"></span>
+          <th scope="col">
+            <button type="button" sortable="true" data-tooltip="Sort by modification date">Modified</button>
+            <span class="sortingIndicator" aria-hidden="true"></span>
           </th>
 
-          <th>
-            <span sortable="true" data-tooltip="Sort by filesize">Size</span>
-            <span class="sortingIndicator"></span>
+          <th scope="col">
+            <button type="button" sortable="true" data-tooltip="Sort by filesize">Size</button>
+            <span class="sortingIndicator" aria-hidden="true"></span>
           </th>
         </tr>
       </thead>
@@ -145,6 +145,7 @@ $defaults = <%= defaultConfig %>;
       <div class="filterField">
         <input type="text" id="directory-filter-input" name="filter" spellcheck="false" autocomplete="off" aria-describedby="directory-filter-status directory-filter-hint" placeholder="Search files…" value="">
         <span class="filterStatus" id="directory-filter-status" role="status" aria-atomic="true"></span>
+        <label class="filterRegex"><input id="directory-filter-regex" type="checkbox" autocomplete="off"> Regex</label>
       </div>
       <p class="filterHint" id="directory-filter-hint">Press <kbd class="filterShortcut">Ctrl</kbd> <kbd>F</kbd> again for browser search</p>
     </div>

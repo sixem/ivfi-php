@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -112,6 +112,76 @@ test('gallery: audio controls, preview handoff and responsive sidebar', { timeou
 		await recording.close();
 		return bytes;
 	};
+
+	await t.test('directory search matches literal names, leading wildcards and explicit regex', async t => {
+		const names = ['photo[1].jpg', 'photo1.jpg', 'clip+1.webm', 'clip11.webm'];
+		await Promise.all(names.map(name => writeFile(join(files, name), '')));
+		t.after(() => Promise.all(names.map(name => rm(join(files, name), { force: true }))));
+		const page = await openPage(t);
+		await visit(page);
+		await page.locator('button[data-action="filter"]').click();
+		const input = page.getByRole('textbox', { name: 'Search files and folders' });
+		const regex = page.getByRole('checkbox', { name: 'Regex' });
+		const matches = () => page.locator('tr.file:not(.filtered) td:first-child')
+			.evaluateAll(cells => cells.map(cell => cell.dataset.raw).sort());
+
+		await input.fill('PHOTO[1].JPG');
+		assert.deepEqual(await matches(), ['photo[1].jpg']);
+		await regex.check();
+		assert.deepEqual(await matches(), ['photo1.jpg']);
+		await input.fill('[');
+		assert.equal(await input.getAttribute('aria-invalid'), 'true');
+		await regex.uncheck();
+		assert.deepEqual(await matches(), ['photo[1].jpg']);
+		assert.equal(await input.getAttribute('aria-invalid'), null);
+		await input.fill('*.webm');
+		assert.deepEqual(await matches(), ['clip+1.webm', 'clip11.webm']);
+		await input.fill('*+1.webm');
+		assert.deepEqual(await matches(), ['clip+1.webm']);
+
+		await regex.check();
+		await input.fill('^clip[0-9]+');
+		await page.getByRole('button', { name: 'Hide search (keep filter)' }).click();
+		assert.deepEqual(await matches(), ['clip11.webm']);
+		await page.locator('button[data-action="filter"]').click();
+		assert.equal(await regex.isChecked(), true);
+		await page.getByRole('button', { name: 'Clear and close search' }).click();
+		await page.locator('button[data-action="filter"]').click();
+		assert.equal(await regex.isChecked(), false);
+		assert.equal(await input.inputValue(), '');
+	});
+
+	await t.test('keyboard sorting updates the rows and announces one active column, including after reload', async t => {
+		const page = await openPage(t);
+		await visit(page);
+		const table = page.locator('.tableContainer table');
+		const filename = table.getByRole('button', { name: 'Filename', exact: true });
+		const active = table.locator('th[aria-sort]');
+		const names = table.locator('tr.file td:first-child');
+		assert.equal(await active.count(), 0);
+
+		for(let i = 0; i < 30 && !await filename.evaluate(el => el === document.activeElement); i++)
+			await page.keyboard.press('Tab');
+		assert.equal(await filename.evaluate(el => el.matches(':focus-visible')), true);
+		await page.keyboard.press('Enter');
+		assert.equal(await active.getAttribute('aria-sort'), 'ascending');
+		assert.equal(await names.first().getAttribute('data-raw'), 'a-track.wav');
+		await page.keyboard.press('Space');
+		assert.equal(await active.getAttribute('aria-sort'), 'descending');
+		assert.equal(await names.first().getAttribute('data-raw'), 'b-track.wav');
+
+		for(const label of ['Modified', 'Size'])
+		{
+			await page.keyboard.press('Tab');
+			await page.keyboard.press('Enter');
+			assert.equal(await active.getAttribute('aria-sort'), 'ascending');
+			assert.equal(await active.getByRole('button', { name: label, exact: true }).count(), 1);
+		}
+		await table.getByRole('button', { name: 'Size', exact: true }).click();
+		await visit(page);
+		assert.equal(await active.getByRole('button', { name: 'Size', exact: true }).count(), 1);
+		assert.equal(await active.getAttribute('aria-sort'), 'descending');
+	});
 
 	await t.test('video wheel volume keeps blocked autoplay moving and unlocks on interaction', async t => {
 		const bytes = await recordVideoFixtures();
@@ -246,6 +316,43 @@ test('gallery: audio controls, preview handoff and responsive sidebar', { timeou
 		assert.equal(await mutedPage.locator('#indicatorPreviewVolume').getAttribute('data-state'), 'muted');
 		assert.equal(await mutedPage.locator('.previewSoundPrompt').isHidden(), true);
 		assert.equal(await mutedPage.locator('.preview-container video').evaluate(video => video.muted), true);
+	});
+
+	await t.test('hover preview recovers from a final-frame decode error and discards failed resume positions', async t => {
+		const { silent } = await recordVideoFixtures();
+		const file = join(files, 'silent-loop.webm');
+		await writeFile(file, Buffer.from(silent));
+		t.after(() => rm(file, { force: true }));
+		const page = await openPage(t);
+		await visit(page);
+		const link = page.locator('a.preview[href="/silent-loop.webm"]');
+		const video = page.locator('.preview-container video');
+		await link.hover();
+		await video.waitFor();
+
+		// Decoder behavior varies by browser. Inject the reported error and timestamp,
+		// then let the real video element reload and play from the local server.
+		const failAt = time => video.evaluate((element, time) => {
+			for(const [key, value] of Object.entries({
+				duration: 6, currentTime: time, error: { code: MediaError.MEDIA_ERR_DECODE }
+			})) Object.defineProperty(element, key, { configurable: true, value });
+			element.dispatchEvent(new Event('error'));
+			for(const key of ['duration', 'currentTime', 'error']) delete element[key];
+		}, time);
+		await failAt(5.85);
+		await page.waitForFunction(() => {
+			const v = document.querySelector('.preview-container video');
+			return v && !v.paused && v.currentTime > 0.1 && v.currentTime < 1;
+		});
+
+		await failAt(3);
+		await video.waitFor({ state: 'detached' });
+		await page.mouse.move(0, 0);
+		await link.hover();
+		await page.waitForFunction(() => {
+			const v = document.querySelector('.preview-container video');
+			return v && !v.seeking && v.currentTime > 0 && v.currentTime < 1 && getComputedStyle(v).visibility === 'visible';
+		});
 	});
 
 	await t.test('audio volume is independent, survives reload, and ignores wheel before activation', async t => {
@@ -422,6 +529,43 @@ test('gallery: audio controls, preview handoff and responsive sidebar', { timeou
 		assert.equal(await page.locator('.galleryListToggle').getAttribute('aria-expanded'), 'false');
 		await page.locator('.galleryListToggle').click();
 		assert.equal(await page.locator('.galleryListToggle').getAttribute('aria-expanded'), 'true');
+	});
+
+	await t.test('failed gallery video can be downloaded or retried in place', async t => {
+		const name = 'clip+original.webm';
+		const file = join(files, name);
+		const broken = Buffer.from('unplayable WebM');
+		await writeFile(file, broken);
+		t.after(() => rm(file, { force: true }));
+		const page = await openPage(t);
+		await visit(page);
+		await page.locator('a.preview[href="/a-track.wav"]').click();
+		const gallery = page.locator('.rootGallery');
+		await gallery.locator('.list tr', { hasText: name }).click();
+		const message = gallery.getByText('Couldn’t play this video');
+		await message.waitFor();
+		assert.equal(await gallery.locator('.galleryFileName').textContent(), name);
+
+		const downloading = page.waitForEvent('download');
+		await gallery.getByRole('link', { name: 'Download original' }).click();
+		const download = await downloading;
+		assert.equal(download.suggestedFilename(), name);
+		assert.deepEqual(await readFile(await download.path()), broken);
+
+		const { silent } = await recordVideoFixtures();
+		await writeFile(file, Buffer.from(silent));
+		await gallery.getByRole('button', { name: 'Retry' }).click();
+		await page.waitForFunction(() => document.querySelector('.rootGallery video')?.readyState >= 2);
+		assert.equal(await gallery.locator('video').isVisible(), true);
+		assert.equal(await message.count(), 0);
+		assert.equal(await gallery.locator('.galleryFileName').textContent(), name);
+
+		// A decoder can also fail after the video has already reached canplay.
+		await gallery.locator('video').dispatchEvent('error');
+		await message.waitFor();
+		await gallery.locator('.list tr', { hasText: 'a-track.wav' }).click();
+		await ready(page);
+		assert.equal(await message.count(), 0);
 	});
 
 	await t.test('top bar follows the selected item across media types', async t => {

@@ -57,7 +57,7 @@ See [development options](docs/building.md#development).
 - **Gallery:** browse images, videos, and audio, download files, and reverse-search images.
 - **Hover previews:** preview media by hovering over its filename.
 - **Audio:** playback with a live visualiser, seeking, and separate volume control.
-- **Search:** filter filenames with regex or wildcards (`Ctrl/Cmd + F`).
+- **Search:** press `Ctrl/Cmd + F` to find files and folders by name. Matches are case-insensitive. Start with `*` for a wildcard pattern such as `*.webm`, or enable **Regex** to use a regular expression.
 - **Downloads:** download individual files or a selection as a ZIP archive.
 - **Standalone:** use a single PHP file with embedded assets.
 - **Customization:** themes, saved display preferences, and server-side filters.

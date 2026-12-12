@@ -163,10 +163,10 @@ eventHooks.listen(selector.use('TABLE') as HTMLElement, 'click', 'sortClick', (e
 		&& previewLink.getAttribute('href') === currentPreview.src
 		&& enablePreviewSound(event, currentPreview.element as HTMLVideoElement)) return;
 
-	if(eventTarget.tagName === 'SPAN'
-		&& eventTarget.hasAttribute('sortable'))
+	const sortButton = eventTarget.closest<HTMLButtonElement>('button[sortable]');
+	if(sortButton)
 	{
-		data.components.main.sortTableColumn(eventTarget);
+		data.components.main.sortTableColumn(sortButton);
 
 	} else if(config.get('gallery.enabled') === true
 		&& eventTarget.tagName === 'A'

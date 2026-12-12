@@ -109,7 +109,8 @@ export function mouseleave(timestamp: number = null)
 
 	if(this.currentElement)
 	{
-		if(this.currentElement instanceof HTMLVideoElement) timestamp = this.currentElement.currentTime;
+		if(this.currentElement instanceof HTMLVideoElement && !this.currentElement.error)
+			timestamp = this.currentElement.currentTime;
 		releaseMedia(this.currentElement);
 		this.currentElement = null;
 	}
