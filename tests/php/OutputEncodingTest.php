@@ -152,8 +152,11 @@ final class OutputEncodingTest extends TestCase
         self::assertSame('/public/' . rawurlencode($parent) . '/', $page->evaluate('string(//tr[@class="parent"]/td/a/@href)'));
         self::assertSame('/public' . rtrim($path, '/'), $page->evaluate('string(//div[@class="path"]/a[last()]/@href)'));
         self::assertSame('/public' . $path . 'dir%231/', $page->evaluate('string(//tr[@class="directory"]/td/a/@href)'));
-        foreach ($page->query('//tr[@class="file"]/td[1]/a') as $link) {
-            self::assertSame('/public' . $path . rawurlencode($link->textContent), $link->getAttribute('href'));
+        foreach (['photo one.svg' => 'photo%20one.svg', 'photo%20one.svg' => 'photo%2520one.svg'] as $name => $url) {
+            $link = $page->query("//tr[@class='file']/td[1]/a[.='$name']")->item(0);
+            self::assertNotNull($link, $name);
+            self::assertSame('/public' . $path . $url, $link->getAttribute('href'));
+            self::assertSame('image', $link->getAttribute('data-media-type'));
         }
     }
 

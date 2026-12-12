@@ -229,6 +229,24 @@ CONFIG
             self::assertStringContainsString('>processed.webp</a>', $response['body']);
         }
     }
+
+    private function assertProcessorLinks(array $expected, array $settings, array $request = []): void
+    {
+        $fixture = var_export(__DIR__ . '/processors.php', true);
+        $config = '<?php $settings = ' . var_export($settings, true) . "; return require $fixture;";
+        foreach ($this->variants() as $variant) {
+            $response = $this->render($variant, $config, request: $request);
+            self::assertSame(200, $response['status']);
+            $page = new DOMDocument();
+            $page->loadHTML('<?xml encoding="UTF-8">' . $response['body'], LIBXML_NOERROR);
+            $links = [];
+            foreach ((new DOMXPath($page))->query('//tr[@class="file" or @class="directory"]/td[1]/a') as $link) {
+                $links[$link->getAttribute('href')] = $link->textContent;
+            }
+            self::assertEquals($expected, $links, $variant);
+        }
+    }
+
     public function testProcessorFileUrlsArePreservedUnderThePublicPrefix(): void
     {
         $urls = [
@@ -236,23 +254,11 @@ CONFIG
             '/cover?album=/summer/', '/cover/#slide/', '/preview//?#',
             '/cover%3F%23/?album=/summer/&id=7#intro/',
         ];
-        $config = '<?php return ["processor" => ["item" => function($data) {
-            $file = $data["files"][0];
-            $data["files"] = [];
-            foreach (' . var_export($urls, true) . ' as $url) {
-                $file["url"] = $url;
-                $data["files"][] = $file;
-            }
-            return $data;
-        }]];';
-        foreach ($this->variants() as $variant) {
-            foreach (['', '/public', '/0'] as $prefix) {
-                $response = $this->render($variant, $config, null, ['serverPrepend' => $prefix]);
-                foreach ($urls as $url) {
-                    $href = htmlspecialchars($prefix . $url, ENT_QUOTES, 'UTF-8');
-                    self::assertStringContainsString('href="' . $href . '"', $response['body']);
-                }
-            }
+        $settings = ['processor' => 'alternateLinks', 'urls' => $urls];
+        foreach (['', '/public', '/0'] as $prefix) {
+            $expected = [];
+            foreach ($urls as $url) $expected[$prefix . $url] = 'photo.webp';
+            $this->assertProcessorLinks($expected, $settings, ['serverPrepend' => $prefix]);
         }
     }
 
@@ -260,55 +266,36 @@ CONFIG
     {
         $names = ['cover photo.jpg', 'cover%20photo.jpg', 'cover#2.jpg'];
         if (PHP_OS_FAMILY !== 'Windows') $names[] = 'cover?.jpg';
-        foreach ($names as $name) file_put_contents($this->root . '/media/' . $name, 'fixture');
+        foreach ($names as $name) touch($this->root . '/media/' . $name);
         mkdir($this->root . '/media/album #');
-        foreach ($this->variants() as $variant) {
-            foreach ([false, true] as $encodeAll) {
-                $config = '<?php return ["encode_all" => ' . var_export($encodeAll, true) . ',
-                    "processor" => ["item" => function($data) {
-                        foreach ($data["files"] as &$file) {
-                            $file[1] = $file["url"];
-                            if ($file["url"] === "/cover photo.jpg")
-                                $file["url"] = "/custom/" . rawurlencode(substr($file["url"], 1));
-                        }
-                        $data["directories"][0][1] = $data["directories"][0]["url"];
-                        return $data;
-                    }]];';
-                $html = $this->render($variant, $config)['body'];
-                foreach ($names as $name) {
-                    $label = $encodeAll ? str_replace(['?', '#'], ['%3F', '%23'], $name) : $name;
-                    $href = ($name === 'cover photo.jpg' ? '/custom/' : '/') . rawurlencode($name);
-                    self::assertStringContainsString('href="' . $href . '" class="preview" data-media-type="image">/' . $label . '</a>', $html);
-                }
-                self::assertStringContainsString('href="/album%20%23/">[/album #]</a>', $html);
-            }
+
+        foreach ([false, true] as $encodeAll) {
+            $expected = [
+                '/photo.webp' => '/photo.webp',
+                '/custom/cover%20photo.jpg' => '/cover photo.jpg',
+                '/cover%2520photo.jpg' => '/cover%20photo.jpg',
+                '/cover%232.jpg' => $encodeAll ? '/cover%232.jpg' : '/cover#2.jpg',
+                '/album%20%23/' => '[/album #]',
+            ];
+            if (PHP_OS_FAMILY !== 'Windows') $expected['/cover%3F.jpg'] = $encodeAll ? '/cover%3F.jpg' : '/cover?.jpg';
+            $this->assertProcessorLinks($expected, ['processor' => 'showInputUrls', 'encode_all' => $encodeAll]);
         }
     }
 
     public function testProcessorCanAppendAQueryOrFragmentToTheScannedFile(): void
     {
-        $dir = 'album photos';
-        mkdir($this->root . '/media/' . $dir);
-        $names = ['photo one.svg', 'photo%20one.svg', 'photo#one.svg', 'árvíz.svg'];
+        $names = ['photo one.svg', 'photo%20one.svg', 'árvíz.svg'];
         if (PHP_OS_FAMILY !== 'Windows') $names[] = 'photo?one.svg';
-        foreach ($names as $name) file_put_contents($this->root . '/media/' . $dir . '/' . $name, 'fixture');
-        $config = '<?php return ["encode_all" => %s, "processor" => ["item" => function($data) {
-            foreach ($data["files"] as &$item) {
-                $item["url"] .= $item[1] === "photo#one.svg" ? "#page/" : "?v=7&album=/#cover";
-                $item[1] = "Cover";
-            }
-            return $data;
-        }]];';
-        $parent = '/' . rawurlencode($dir) . '/';
-        foreach ($this->variants() as $variant) {
-            foreach (['true', 'false'] as $encodeAll) {
-                $html = $this->render($variant, sprintf($config, $encodeAll), null, ['uri' => $parent])['body'];
-                foreach ($names as $name) {
-                    $href = $parent . rawurlencode($name);
-                    $suffix = $name === 'photo#one.svg' ? '#page/' : '?v=7&amp;album=/#cover';
-                    self::assertStringContainsString('href="' . $href . $suffix . '"', $html);
-                }
-            }
+        mkdir($this->root . '/media/album photos');
+        touch($this->root . '/media/album photos/photo#one.svg');
+        $expected = ['/album%20photos/photo%23one.svg#page/' => 'Cover'];
+        foreach ($names as $name) {
+            touch($this->root . '/media/album photos/' . $name);
+            $expected['/album%20photos/' . rawurlencode($name) . '?v=7&album=/#cover'] = 'Cover';
+        }
+        foreach ([false, true] as $encodeAll) {
+            $settings = ['processor' => 'appendSuffix', 'encode_all' => $encodeAll];
+            $this->assertProcessorLinks($expected, $settings, ['uri' => '/album%20photos/']);
         }
     }
 
