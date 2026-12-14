@@ -199,9 +199,14 @@ html > body > .rootGallery {
         background: transparent;
         color: rgb(255 255 255 / 38%);
         cursor: pointer;
-        transition: background-color 180ms ease, color 180ms ease;
+        transition: background-color 180ms ease, color 180ms ease, opacity 180ms ease;
 
         &[hidden] { display: none; }
+
+        /* With a pointer that hovers, show it only while over the media pane. */
+        @media (hover: hover) {
+          opacity: 0;
+        }
 
         > svg {
           width: 16px;
@@ -220,10 +225,13 @@ html > body > .rootGallery {
         }
 
         &:focus-visible {
+          opacity: 1;
           outline: 2px solid variables.$accent-color;
           outline-offset: -2px;
         }
       }
+
+      > .media:hover > .galleryListToggle { opacity: 1; }
 
       &.reversed > .media > .galleryListToggle {
         inset: 50% auto auto 0;

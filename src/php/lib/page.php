@@ -224,7 +224,6 @@ function constructJsConfig($config, $sorting, $timestamp, $bust, $theme)
     'format' => array_intersect_key(
       $config['format'], array_flip(['sizes', 'date', 'title'])
     ),
-    'encodeAll' => $config['encode_all'],
     'performance' => $config['performance'],
     'timestamp' => $timestamp,
     'debug' => $config['debug'],

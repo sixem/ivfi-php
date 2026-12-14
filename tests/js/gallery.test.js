@@ -558,6 +558,29 @@ test('gallery: audio controls, preview handoff and responsive sidebar', { timeou
 		assert.equal(await page.locator('.galleryListToggle').getAttribute('aria-expanded'), 'true');
 	});
 
+	await t.test('sidebar toggle fades in only while the cursor is over the media pane', async t => {
+		const page = await openPage(t);
+		await visit(page);
+		await page.locator('a.preview[href="/a-track.wav"]').click();
+		await ready(page);
+		const opacity = value => page.waitForFunction(expected =>
+			getComputedStyle(document.querySelector('.galleryListToggle')).opacity === expected, value);
+		const center = async selector => {
+			const box = await page.locator(selector).boundingBox();
+			await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+		};
+		await center('.rootGallery .galleryContent > .list');
+		await opacity('0');
+		await center('.rootGallery .galleryContent > .media');
+		await opacity('1');
+		await center('.rootGallery .galleryBar');
+		await opacity('0');
+		await page.locator('.galleryListToggle').focus();
+		await page.keyboard.press('Shift+Tab');
+		await page.keyboard.press('Tab');
+		await opacity('1');
+	});
+
 	await t.test('failed gallery video can be downloaded or retried in place', async t => {
 		const name = 'clip+original.webm';
 		const file = join(files, name);

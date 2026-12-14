@@ -33,7 +33,7 @@ Output goes in `build`. See [setup](setup.md) for deployment.
 
 ## Development
 
-After installing dependencies, use PHP 8+ and run:
+After installing dependencies, use PHP 8.2+ and run:
 
 ```bash
 pnpm dev --files /path/to/files

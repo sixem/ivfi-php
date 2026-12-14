@@ -11,8 +11,8 @@ Run the checks relevant to your change from the repository root:
 | Command | Checks | Requirements |
 |---|---|---|
 | `pnpm test` | Lint, production build and standalone output | Node 22.15+ and pnpm |
-| `pnpm test:dev` | Dev server, watcher and live reload | Node 22.15+, pnpm and PHP 8+ |
-| `pnpm test:gallery` | Media, notifications and responsive gallery behavior | Built output, PHP 8+ and Chromium (see below) |
+| `pnpm test:dev` | Dev server, watcher and live reload | Node 22.15+, pnpm and PHP 8.2+ |
+| `pnpm test:gallery` | Media, notifications and responsive gallery behavior | Built output, PHP 8.2+ and Chromium (see below) |
 | `composer install` then `composer test` | PHP regression tests | PHP 8.3+, Composer and built PHP outputs |
 | `bash scripts/test-php-versions.sh` | Both outputs on PHP 8.2–8.5 | Docker and the PHP test dependencies above |
 | `bash scripts/test-readme.sh` | Optional README rendering in both outputs | Node, PHP with mbstring, and installed build/test dependencies |
