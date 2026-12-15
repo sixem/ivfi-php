@@ -1,0 +1,112 @@
+name: Release draft
+
+# Run manually on main after bumping the version in package.json.
+# Builds and tests the release ZIP, then creates a draft release for tag v<version>.
+# The tag itself is created when the draft is published.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Read version
+        id: version
+        run: |
+          version="$(jq -r .version package.json)"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::package.json version '$version' is not MAJOR.MINOR.PATCH"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check the tag and release are new
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
+            echo "::error::Tag $TAG already exists. Bump the version in package.json first."
+            exit 1
+          fi
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::A release for $TAG already exists, possibly as a draft."
+            exit 1
+          fi
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+
+      # No dependency cache: a release build installs fresh from the lockfile.
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install release packaging tools
+        run: sudo apt-get update && sudo apt-get install -y p7zip-full jq
+
+      - name: Build and test
+        run: pnpm test
+
+      - name: Test release packaging
+        run: bash scripts/test-release.sh
+
+      - name: Package release
+        run: pnpm run pack-release --from-build
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+          SETUP_URL: ${{ github.server_url }}/${{ github.repository }}/blob/main/docs/setup.md
+        run: |
+          zip="releases/ivfi-$VERSION.zip"
+          test -f "$zip"
+          previous="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2> /dev/null || true)"
+          from="${previous#v}"; from="${from#.}"
+          {
+            echo "Version **$VERSION** ..."
+            echo
+            echo "## Changes (${from:-previous} → $VERSION)"
+            echo
+            echo "### General"
+            echo
+            echo "### Template"
+            echo
+            echo "## Upgrade notes"
+            echo
+            echo "If you notice any issues or problems with this release, don't be afraid to create an issue!"
+            echo
+            echo "## Download"
+            echo
+            echo "Download **\`ivfi-$VERSION.zip\`** below for the regular and standalone builds. See [setup]($SETUP_URL) for installation instructions."
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" "$zip" \
+            --repo "$GITHUB_REPOSITORY" \
+            --draft \
+            --target "$GITHUB_SHA" \
+            --title "v.$VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md"
+          echo "Draft release v.$VERSION created for $TAG at $GITHUB_SHA." >> "$GITHUB_STEP_SUMMARY"
