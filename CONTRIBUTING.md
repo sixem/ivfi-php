@@ -32,3 +32,5 @@ The PHP indexer is built from parts that `src/php/template.php` inlines into a s
 - `template.php` holds the build-time values and the HTML view. Parts are plain PHP: use `__IVFI_ASSET_PATH__` for the asset directory and `IVFI_DEV_SERVER` for dev-only behavior.
 
 `pnpm run pack-release` writes release ZIPs to `releases/`.
+
+To publish a release, bump `version` in `package.json` and merge to `main`, then run the **Release draft** workflow from the Actions tab. It builds and tests the ZIP, then creates a draft release titled `v.<version>` for the tag `v<version>`. Fill in the notes and publish the draft; publishing creates the tag.
