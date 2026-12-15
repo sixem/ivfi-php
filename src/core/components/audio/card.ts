@@ -1,6 +1,7 @@
 import { createIcon } from '../../icons';
 import { releaseMedia } from '../../helpers/media';
 import { downloadFile } from '../../modules/file-actions';
+import type { TDomEventMap } from '../../types';
 import '../../../css/audio.scss';
 
 type AudioOptions = {
@@ -44,7 +45,7 @@ export class AudioCard
 	private audioContext: AudioContext = null;
 	private source: MediaElementAudioSourceNode = null;
 	private analyser: AnalyserNode = null;
-	private frequencies: Uint8Array = null;
+	private frequencies: Uint8Array<ArrayBuffer> = null;
 	private bins: number[] = [];
 	private readonly levels = new Float32Array(64);
 	private readonly magnitudes = new Float32Array(64);
@@ -91,8 +92,8 @@ export class AudioCard
 		this.media.hidden = true;
 		this.media.volume = Math.max(0, Math.min(1, options.volume));
 		root.append(this.media);
-		const listen = (target: EventTarget, type: string, listener: (event: Event) => void) =>
-			target.addEventListener(type, listener, { signal: this.listeners.signal });
+		const listen = <K extends keyof TDomEventMap>(target: EventTarget, type: K, listener: (event: TDomEventMap[K]) => void) =>
+			target.addEventListener(type, listener as EventListener, { signal: this.listeners.signal });
 		listen(this.playButton, 'click', () => this.toggle());
 		listen(this.expand, 'click', () => this.options.onExpand?.());
 		listen(this.download, 'click', () => downloadFile(options.src, options.name));
@@ -124,9 +125,9 @@ export class AudioCard
 			this.updateTime();
 		});
 		listen(this.seekInput, 'blur', () => { this.scrubbing = false; this.updateTime(); });
-		for(const type of ['loadedmetadata', 'durationchange', 'timeupdate', 'seeked'])
+		for(const type of ['loadedmetadata', 'durationchange', 'timeupdate', 'seeked'] as const)
 			listen(this.media, type, () => this.updateTime());
-		for(const type of ['loadedmetadata', 'durationchange']) listen(this.media, type, () => this.updateBitrate());
+		for(const type of ['loadedmetadata', 'durationchange'] as const) listen(this.media, type, () => this.updateBitrate());
 		this.media.addEventListener('loadedmetadata', () =>
 		{
 			if(options.startTime > 0) this.seek(options.startTime);
@@ -135,7 +136,7 @@ export class AudioCard
 		listen(this.media, 'play', () => { this.updateState(); this.startFrames(); });
 		listen(this.media, 'playing', () => { this.waiting = false; this.updateState(); this.startFrames(); });
 		listen(this.media, 'waiting', () => { this.waiting = true; this.updateState(); this.stopFrames(); });
-		for(const type of ['pause', 'ended']) listen(this.media, type, () =>
+		for(const type of ['pause', 'ended'] as const) listen(this.media, type, () =>
 		{
 			this.playRequest++;
 			this.waiting = false;
@@ -166,7 +167,7 @@ export class AudioCard
 		listen(window, 'pagehide', () => this.pause());
 		listen(this.reducedMotion, 'change', () => { this.stopFrames(); this.startFrames(); this.draw(); });
 		/* Native range/button keys must not seek or navigate the gallery as well. */
-		for(const type of ['keydown', 'keyup']) listen(root, type, (event: KeyboardEvent) =>
+		for(const type of ['keydown', 'keyup'] as const) listen(root, type, (event: KeyboardEvent) =>
 		{
 			if(event.key !== 'Escape') event.stopPropagation();
 		});
@@ -190,7 +191,7 @@ export class AudioCard
 		this.expand.hidden = true;
 		this.options.onExpand = undefined;
 		this.updateBitrate();
-	}
+	};
 
 	private restoreAutoplayVolume = (): void =>
 	{
@@ -199,7 +200,7 @@ export class AudioCard
 		this.media.muted = false;
 		this.updateVolume();
 		this.updateState();
-	}
+	};
 
 	private resumeAnalysis = (): void =>
 	{
@@ -228,7 +229,7 @@ export class AudioCard
 			}
 		}
 		void this.audioContext?.resume().catch(() => {});
-	}
+	};
 
 	public play = async (autoplay = false): Promise<void> =>
 	{
@@ -254,36 +255,36 @@ export class AudioCard
 			this.status.textContent = this.media.error ? 'Audio unavailable' : 'Press Play to start';
 			this.updatePlayButton();
 		}
-	}
+	};
 
 	public pause = (): void =>
 	{
 		this.playRequest++;
 		this.media.pause();
 		this.stopFrames();
-	}
+	};
 
-	public toggle = (): void => { if(this.media.paused) void this.play(); else this.pause(); }
+	public toggle = (): void => { if(this.media.paused) void this.play(); else this.pause(); };
 
 	public setVolume = (volume: number): void =>
 	{
 		this.autoplayMuted = false;
 		this.media.volume = Math.max(0, Math.min(1, volume));
 		this.media.muted = this.media.volume === 0;
-	}
+	};
 
 	public seek = (seconds: number): void =>
 	{
 		if(!Number.isFinite(this.media.duration) || this.media.duration <= 0 || !Number.isFinite(seconds)) return;
 		this.media.currentTime = Math.max(0, Math.min(this.media.duration, seconds));
-	}
+	};
 
 	private updatePlayButton = (): void =>
 	{
 		const paused = this.media.paused;
 		this.playButton.setAttribute('aria-label', paused ? 'Play audio' : 'Pause audio');
 		this.playButton.replaceChildren(createIcon(paused ? 'play' : 'pause'));
-	}
+	};
 
 	private updateState = (): void =>
 	{
@@ -292,7 +293,7 @@ export class AudioCard
 		this.status.textContent = this.waiting ? 'Buffering…' : !this.media.paused ? (this.autoplayMuted ? 'Muted' : 'Playing')
 			: this.media.ended ? 'Finished' : this.media.readyState === 0 ? 'Loading audio…'
 				: this.media.currentTime > 0 ? 'Paused' : 'Ready to play';
-	}
+	};
 
 	private updateVolume = (): void =>
 	{
@@ -303,7 +304,7 @@ export class AudioCard
 		this.muteButton.replaceChildren(createIcon(muted ? 'volume-off' : 'volume'));
 		this.muteButton.setAttribute('aria-label', muted ? 'Unmute audio' : 'Mute audio');
 		this.muteButton.setAttribute('aria-pressed', String(muted));
-	}
+	};
 
 	private updateTime = (time = this.media.currentTime): void =>
 	{
@@ -320,7 +321,7 @@ export class AudioCard
 		const valueText = `${label} of ${durationLabel}`;
 		if(this.seekInput.getAttribute('aria-valuetext') !== valueText) this.seekInput.setAttribute('aria-valuetext', valueText);
 		this.seekInput.style.setProperty('--audio-progress', `${available ? time / duration * 100 : 0}%`);
-	}
+	};
 
 	private updateBitrate = (): void =>
 	{
@@ -331,7 +332,7 @@ export class AudioCard
 		this.bitrate.hidden = !available;
 		this.bitrate.textContent = available ? `≈${kbps} kbps` : '';
 		if(available) this.bitrate.setAttribute('aria-label', `Approximate average bitrate: ${kbps} kilobits per second`);
-	}
+	};
 
 	private measure = (): void =>
 	{
@@ -353,7 +354,7 @@ export class AudioCard
 			this.stroke.addColorStop(1, '#628ca500');
 		}
 		this.draw();
-	}
+	};
 
 	/** Fine, centered bars with quick attacks and a gentler release. */
 	private draw = (): void =>
@@ -404,7 +405,7 @@ export class AudioCard
 		context.lineWidth = barWidth;
 		context.lineCap = 'round';
 		context.stroke();
-	}
+	};
 
 	private startFrames = (): void =>
 	{
@@ -421,9 +422,9 @@ export class AudioCard
 			this.frame = requestAnimationFrame(tick);
 		};
 		this.frame = requestAnimationFrame(tick);
-	}
+	};
 
-	private stopFrames = (): void => { cancelAnimationFrame(this.frame); this.frame = 0; }
+	private stopFrames = (): void => { cancelAnimationFrame(this.frame); this.frame = 0; };
 
 	public dispose = (): void =>
 	{
@@ -437,5 +438,5 @@ export class AudioCard
 		void this.audioContext?.close().catch(() => {});
 		releaseMedia(this.media);
 		this.element.remove();
-	}
+	};
 }

@@ -1,4 +1,20 @@
 @charset "UTF-8";
+@use "sass:map";
+@use "sass:string";
+@use "variables";
+
+/* Theme colours as custom properties (see variables.scss) */
+:root {
+  @each $key, $value in map.merge(variables.$palette, variables.$root) {
+    --#{$key}: #{$value};
+  }
+
+  @each $key, $value in variables.$gallery {
+    @if string.index($key, "color-") == 1 {
+      --gallery-#{$key}: #{$value};
+    }
+  }
+}
 
 ::selection {
   background: #fff;
@@ -16,7 +32,7 @@
 
 ::-webkit-scrollbar {
   width: 10px;
-  background-color: #131315;
+  background-color: variables.theme("color-scrollbar-track");
 }
 
 ::-webkit-scrollbar-thumb {

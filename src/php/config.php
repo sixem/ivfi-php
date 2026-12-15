@@ -111,6 +111,7 @@ return [
      * option, so be aware of that
      */
     'directory_sizes' => [
+      'source' => 'filesystem', /* filesystem or processor */
       /* Whether directory sizes should be calculated or not */
       'enabled' => false,
       /* Recursively scans the directories when calculating the size */
@@ -120,7 +121,7 @@ return [
     'metadata' => false,
     /* Processing functions */
     'processor' => false,
-    /* Should ? and # characters be encoded when processing URLs */
+    /* Escape ? and # in file URLs passed to processor.item */
     'encode_all' => false,
     /* Allow raw HTML and unsafe links in README previews (trusted files only) */
     'allow_unsafe_readme' => false,

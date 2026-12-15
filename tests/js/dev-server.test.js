@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative } from 'node:path';
 import test from 'node:test';
 import { promisify } from 'node:util';
-import { startServer } from './dev/server.js';
-import { lintPhp } from './dev.js';
+import { startServer } from '../../scripts/dev/server.js';
+import { lintPhp } from '../../scripts/dev.js';
 
 test('PHP development server: reload events, listings, streaming and shutdown', { timeout: 30000 }, async t => {
 	const root = await mkdtemp(join(tmpdir(), 'ivfi-server-'));

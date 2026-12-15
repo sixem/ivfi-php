@@ -1,22 +1,10 @@
 /** Classes */
-import selectorClass from '../../classes/selector';
 import optimizeClass from '../../classes/optimize';
 import galleryClass from '../../classes/gallery';
 
 /** Types */
 import { TPageObject } from '../class-optimize';
 import type { AudioCard } from '../../components/audio/card';
-
-type TDataText = {
-	reverseSearch?: {
-		[key: string]: string
-	};
-	settingsLabels?: {
-		[key: string]: {
-			text?: string;
-		}
-	};
-};
 
 type TDataComponents = {
 	filter?: any;
@@ -30,14 +18,10 @@ type TDataComponents = {
 };
 
 type TDataLayer = {
-	gallery?: TPageObject;
 	main?: TPageObject;
 };
 
 type TDataSets = {
-	preview: {
-		video?: null | object;
-	};
 	defaults: {
 		topValues?: {
 			size: string;
@@ -45,8 +29,6 @@ type TDataSets = {
 			directories: string;
 		}
 	};
-	selection: object;
-	selected: any,
 	refresh?: boolean;
 };
 
@@ -61,7 +43,6 @@ type TDataPreview = {
 };
 
 type TDataInstances = {
-	selector?: selectorClass;
 	gallery?: galleryClass;
 	optimize?: {
 		main?: {
@@ -74,7 +55,6 @@ type TDataInstances = {
 };
 
 export type TDataCapsule = {
-	text?: TDataText;
 	components?: TDataComponents;
 	layer?: TDataLayer;
 	sets?: TDataSets;

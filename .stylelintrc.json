@@ -6,6 +6,7 @@
         "no-descending-specificity": null,
         "color-function-notation": "modern",
         "hue-degree-notation": "angle",
+        "media-feature-range-notation": "prefix",
         "scss/at-rule-no-unknown": [
             true,
             {

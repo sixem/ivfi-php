@@ -40,11 +40,11 @@ class hoverPreview
 
 	private id = 0;
 
-	private events: Record<string, (event: MouseEvent) => void>;
+	private events: Record<'mouseover' | 'mouseout' | 'mousemove', (event: MouseEvent) => void>;
 
 	constructor(private element: HTMLElement, options: TPreviewOptions = {})
 	{
-		this.options = { delay: 75, encodeAll: false, cursor: true, selector: 'a.preview', ...options };
+		this.options = { delay: 75, cursor: true, selector: 'a.preview', ...options };
 		this.data.on = this.options.on || {};
 		const target = (node: EventTarget): HTMLElement =>
 		{
@@ -60,7 +60,7 @@ class hoverPreview
 				if(this.handle) mousemove.call(this, event);
 			}
 		};
-		Object.entries(this.events).forEach(([type, listener]) => this.element.addEventListener(type, listener));
+		(Object.keys(this.events) as Array<keyof typeof this.events>).forEach(type => this.element.addEventListener(type, this.events[type]));
 	}
 
 	private setHandle(target: HTMLElement, event: MouseEvent): void
@@ -102,7 +102,7 @@ class hoverPreview
 	public destroy(): void
 	{
 		this.hide();
-		Object.entries(this.events).forEach(([type, listener]) => this.element.removeEventListener(type, listener));
+		(Object.keys(this.events) as Array<keyof typeof this.events>).forEach(type => this.element.removeEventListener(type, this.events[type]));
 		this.handle = null;
 	}
 }

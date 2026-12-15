@@ -1,8 +1,7 @@
 /* Vendors */
 import cookies from 'js-cookie';
-import '../vendors/modernizr/modernizr-mq';
 /* Modules */
-import { setNestedPath, getNestedPath, checkNestedPath, } from '../helpers';
+import { setNestedPath, getNestedPath, checkNestedPath, isMobileViewport } from '../helpers';
 
 /* Constants */
 import { CookieKey, ScriptDataId } from '../constant';
@@ -16,7 +15,7 @@ const user: TUserClient = {};
 config.init = (): void =>
 {
 	config.data = JSON.parse(document.getElementById(ScriptDataId).innerHTML);
-	config.data.mobile = Modernizr.mq('(max-width: 768px)');
+	config.data.mobile = isMobileViewport();
 };
 
 config.isMobile = (): boolean =>
@@ -106,7 +105,7 @@ user.get = (): TUserStorage =>
 		{
 			user.set(client);
 		}
-	} catch (e: unknown)
+	} catch
 	{
 		/* On error means that the client does not have a valid cookie, so we're creating it */
 		client = {};

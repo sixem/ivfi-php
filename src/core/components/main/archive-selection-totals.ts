@@ -84,7 +84,7 @@ export class ArchiveSelectionTotals
 		this.entryTotal = included ? this.allEntryBytes : BigInt(0);
 		this.largeCount = included ? this.allLargeCount : 0;
 		this.smallCount = included ? this.allSmallCount : 0;
-	}
+	};
 
 	public setIncluded = (index: number, included: boolean): void =>
 	{
@@ -103,7 +103,7 @@ export class ArchiveSelectionTotals
 			this.localTree[i] += local;
 			if(!this.large[index]) this.smallTree[i] += delta;
 		}
-	}
+	};
 
 	public get zipBytes(): bigint
 	{

@@ -1,10 +1,10 @@
 /** Config */
 import { config } from '../../config/config';
 import data from '../../config/data';
+import { selector } from '../../classes/selector';
 /** Modules */
 import { eventHooks } from '../../modules/event-hooks';
-import { DOM, setVideoVolume } from '../../helpers';
-import { playVideo } from '../../helpers/media';
+import { DOM, playPreviewVideo, setVideoVolume } from '../../helpers';
 import { log } from '../../modules/logger';
 
 /** Constants */
@@ -16,7 +16,6 @@ const events: {
 	handlePreviewScroll?: (event: WheelEvent) => void
 } = {};
 
-const selector = data.instances.selector;
 
 const scrollData: {
 	break: boolean;
@@ -100,7 +99,7 @@ events.handlePreviewScroll = (event: WheelEvent): void =>
 			{
 				const video = data.preview.data.element as HTMLVideoElement;
 				setVideoVolume(video, data.preview.volume / 100);
-				void playVideo(video, true, () => data.preview.data?.element === video);
+				void playPreviewVideo(video, () => data.preview.data?.element === video);
 			}
 		}
 
@@ -148,7 +147,7 @@ export class componentBind
 	unbind = () =>
 	{
 		eventHooks.unlisten(window, 'keydown', 'mainKeyDown');
-	}
+	};
 
 	/**
 	 * Bind events — Recalled on gallery close
@@ -225,5 +224,5 @@ export class componentBind
 		});
 
 		events.handleTopBarVisibility();
-	}
+	};
 }

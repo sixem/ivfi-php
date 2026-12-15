@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
-import { changesSince, readOptions } from './dev.js';
+import { changesSince, readOptions } from '../../scripts/dev.js';
 
 test('dev options use portable paths, local defaults and CLI overrides', async t => {
 	const root = await mkdtemp(join(tmpdir(), 'ivfi-options-'));
@@ -46,7 +46,7 @@ test('reload decisions ignore maps/no-ops and only swap existing CSS assets', ()
 });
 
 test('browser keeps existing styles until CSS loads and handles missed updates', async () => {
-	const source = await readFile(new URL('./dev/client.js', import.meta.url), 'utf8');
+	const source = await readFile(new URL('../../scripts/dev/client.js', import.meta.url), 'utf8');
 	const links = [], streams = [], windowEvents = {};
 	let reloads = 0;
 	const link = href => ({

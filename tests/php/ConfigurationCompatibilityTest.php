@@ -28,6 +28,54 @@ final class ConfigurationCompatibilityTest extends TestCase
         rmdir($this->root);
     }
 
+    public function testProcessorDirectorySizes(): void
+    {
+        mkdir($this->root . '/media/empty');
+        mkdir($this->root . '/media/unknown');
+        file_put_contents($this->root . '/media/empty/file', 'nonempty');
+        foreach ($this->variants() as $variant) {
+            $config = '<?php return ["directory_sizes"=>["enabled"=>true,"source"=>"processor"],'
+                . '"processor"=>["item"=>function($data){foreach($data["directories"] as &$dir)'
+                . '{if($dir[1]==="empty")$dir["size"]=0;}return $data;}]];';
+            $response = $this->render($variant, $config);
+            self::assertSame(200, $response['status']);
+            self::assertStringContainsString('data-raw="0">0 B</td>', $response['body']);
+            self::assertStringContainsString('data-count="size">–</span>', $response['body']);
+        }
+    }
+
+    public function testDirectoryScanCountsVisibleFilesOnly(): void
+    {
+        mkdir($this->root . '/media/folder/nested', 0700, true);
+        file_put_contents($this->root . '/media/folder/file', 'abc');
+        file_put_contents($this->root . '/media/folder/.hidden', 'ignored');
+        file_put_contents($this->root . '/media/folder/nested/file', '12345');
+        foreach ($this->variants() as $variant) {
+            foreach ([false, true] as $recursive) {
+                $response = $this->render($variant, '<?php return ["directory_sizes"=>["enabled"=>true,"recursive"=>' . ($recursive ? 'true' : 'false') . ']];');
+                self::assertSame(200, $response['status']);
+                self::assertMatchesRegularExpression('/class="directory".*?<td data-raw="' . ($recursive ? 8 : 3) . '">/s', $response['body']);
+            }
+        }
+    }
+
+    public function testUnknownDirectorySizesSortLast(): void
+    {
+        foreach (['unknown', 'zero', 'large'] as $name) mkdir($this->root . '/media/' . $name);
+        foreach ($this->variants() as $variant) {
+            foreach (['SORT_ASC', 'SORT_DESC'] as $order) {
+                $config = '<?php return ["directory_sizes"=>["enabled"=>true,"source"=>"processor"],'
+                    . '"sorting"=>["enabled"=>true,"sort_by"=>"size","order"=>' . $order . '],'
+                    . '"processor"=>["item"=>function($data){foreach($data["directories"] as &$dir)'
+                    . '{$dir["size"]=["zero"=>0,"large"=>999][$dir[1]]??null;}return $data;}]];';
+                $response = $this->render($variant, $config);
+                self::assertSame(200, $response['status']);
+                preg_match_all('/<tr class="directory"><td data-raw="([^"]+)"/', $response['body'], $matches);
+                self::assertSame($order === 'SORT_ASC' ? ['zero', 'large', 'unknown'] : ['large', 'zero', 'unknown'], $matches[1]);
+            }
+        }
+    }
+
     private function variants(): array
     {
         $variant = getenv('IVFI_PHP_VARIANT');
@@ -229,6 +277,76 @@ CONFIG
             self::assertStringContainsString('>processed.webp</a>', $response['body']);
         }
     }
+
+    private function assertProcessorLinks(array $expected, array $settings, array $request = []): void
+    {
+        $fixture = var_export(__DIR__ . '/processors.php', true);
+        $config = '<?php $settings = ' . var_export($settings, true) . "; return require $fixture;";
+        foreach ($this->variants() as $variant) {
+            $response = $this->render($variant, $config, request: $request);
+            self::assertSame(200, $response['status']);
+            $page = new DOMDocument();
+            $page->loadHTML('<?xml encoding="UTF-8">' . $response['body'], LIBXML_NOERROR);
+            $links = [];
+            foreach ((new DOMXPath($page))->query('//tr[@class="file" or @class="directory"]/td[1]/a') as $link) {
+                $links[$link->getAttribute('href')] = $link->textContent;
+            }
+            self::assertEquals($expected, $links, $variant);
+        }
+    }
+
+    public function testProcessorFileUrlsArePreservedUnderThePublicPrefix(): void
+    {
+        $urls = [
+            '/preview/?id=7', '/preview?id=7', '/preview/', '/preview',
+            '/cover?album=/summer/', '/cover/#slide/', '/preview//?#',
+            '/cover%3F%23/?album=/summer/&id=7#intro/',
+        ];
+        $settings = ['processor' => 'alternateLinks', 'urls' => $urls];
+        foreach (['', '/public', '/0'] as $prefix) {
+            $expected = [];
+            foreach ($urls as $url) $expected[$prefix . $url] = 'photo.webp';
+            $this->assertProcessorLinks($expected, $settings, ['serverPrepend' => $prefix]);
+        }
+    }
+
+    public function testProcessorReceivesLegacyUrlsAndCanEncodeItsOwnLinks(): void
+    {
+        $names = ['cover photo.jpg', 'cover%20photo.jpg', 'cover#2.jpg'];
+        if (PHP_OS_FAMILY !== 'Windows') $names[] = 'cover?.jpg';
+        foreach ($names as $name) touch($this->root . '/media/' . $name);
+        mkdir($this->root . '/media/album #');
+
+        foreach ([false, true] as $encodeAll) {
+            $expected = [
+                '/photo.webp' => '/photo.webp',
+                '/custom/cover%20photo.jpg' => '/cover photo.jpg',
+                '/cover%2520photo.jpg' => '/cover%20photo.jpg',
+                '/cover%232.jpg' => $encodeAll ? '/cover%232.jpg' : '/cover#2.jpg',
+                '/album%20%23/' => '[/album #]',
+            ];
+            if (PHP_OS_FAMILY !== 'Windows') $expected['/cover%3F.jpg'] = $encodeAll ? '/cover%3F.jpg' : '/cover?.jpg';
+            $this->assertProcessorLinks($expected, ['processor' => 'showInputUrls', 'encode_all' => $encodeAll]);
+        }
+    }
+
+    public function testProcessorCanAppendAQueryOrFragmentToTheScannedFile(): void
+    {
+        $names = ['photo one.svg', 'photo%20one.svg', 'árvíz.svg'];
+        if (PHP_OS_FAMILY !== 'Windows') $names[] = 'photo?one.svg';
+        mkdir($this->root . '/media/album photos');
+        touch($this->root . '/media/album photos/photo#one.svg');
+        $expected = ['/album%20photos/photo%23one.svg#page/' => 'Cover'];
+        foreach ($names as $name) {
+            touch($this->root . '/media/album photos/' . $name);
+            $expected['/album%20photos/' . rawurlencode($name) . '?v=7&album=/#cover'] = 'Cover';
+        }
+        foreach ([false, true] as $encodeAll) {
+            $settings = ['processor' => 'appendSuffix', 'encode_all' => $encodeAll];
+            $this->assertProcessorLinks($expected, $settings, ['uri' => '/album%20photos/']);
+        }
+    }
+
     public function testDotfileMetadataAndFiltersComposeWithConfiguredFilters(): void
     {
         file_put_contents($this->root . '/media/ignored.txt', 'ignored');
@@ -249,10 +367,11 @@ CONFIG
 
     public function testEncodedPathsAndMalformedPreferencesRemainUsable(): void
     {
-        mkdir($this->root . '/media/%70rotected');
-        mkdir($this->root . '/media/question?dir');
+        $paths = ['/%2570rotected/' => '%70rotected', '/hash%23dir/' => 'hash#dir'];
+        if (PHP_OS_FAMILY !== 'Windows') $paths['/question%3Fdir/'] = 'question?dir';
+        foreach ($paths as $name) mkdir($this->root . '/media/' . $name);
         foreach ($this->variants() as $variant) {
-            foreach (['/%2570rotected/' => '%70rotected', '/question%3Fdir/' => 'question?dir'] as $uri => $name) {
+            foreach ($paths as $uri => $name) {
                 $response = $this->render($variant, null, null, ['uri' => $uri]);
                 self::assertSame(200, $response['status']);
                 self::assertStringContainsString('<title>Index of /' . $name . '/</title>', $response['body']);

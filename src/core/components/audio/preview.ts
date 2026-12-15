@@ -1,9 +1,6 @@
 import { AudioCard } from './card';
-import { identifyExtension, stripUrl } from '../../helpers/stringUtils';
-import type { TExtensionArray } from '../../types';
 
 type PreviewOptions = {
-	extensions: TExtensionArray;
 	delay: number;
 	volume: () => number;
 	available: () => boolean;
@@ -39,7 +36,7 @@ export class AudioPreview
 				}
 				return;
 			}
-			if(!anchor || identifyExtension(stripUrl(anchor.getAttribute('href')), options.extensions)?.[1] !== 2)
+			if(anchor?.dataset.mediaType !== 'audio')
 			{
 				if(anchor && this.anchor) this.hide();
 				return;
@@ -77,7 +74,7 @@ export class AudioPreview
 		if(this.anchor !== anchor || !anchor.isConnected || !this.options.available()) return;
 		this.card = new AudioCard({
 			src: anchor.href,
-			name: anchor.closest('td')?.getAttribute('data-raw') || anchor.textContent.trim(),
+			name: anchor.closest('td')?.dataset.raw || anchor.textContent.trim(),
 			volume: this.options.volume(),
 			bytes: Number(anchor.closest('tr')?.children[2]?.getAttribute('data-raw')),
 			onExpand: this.options.onExpand ? () => this.options.onExpand(anchor) : undefined
@@ -105,7 +102,7 @@ export class AudioPreview
 		overlay.style.left = `${Math.max(12, Math.min(left, innerWidth - bounds.width - 12))}px`;
 		overlay.style.top = `${Math.max(12, Math.min(row.top, innerHeight - bounds.height - 12))}px`;
 		void this.card.play(true);
-	}
+	};
 
 	private scheduleHide = (): void =>
 	{
@@ -115,7 +112,7 @@ export class AudioPreview
 		{
 			if(!this.overlay?.contains(document.activeElement) || !document.activeElement.matches(':focus-visible')) this.hide();
 		}, 240);
-	}
+	};
 
 	public has = (src: string): boolean =>
 		!!this.card && !!src && this.anchor?.href === new URL(src, document.baseURI).href;
@@ -132,7 +129,7 @@ export class AudioPreview
 		this.hide();
 		if(playing) void card.play();
 		return card;
-	}
+	};
 
 	public hide = (): void =>
 	{
@@ -144,12 +141,12 @@ export class AudioPreview
 		this.anchor = null;
 		this.overlay?.remove();
 		this.overlay = null;
-	}
+	};
 
 	public destroy = (): void =>
 	{
 		this.hide();
 		this.listeners.abort();
 		this.visibility.disconnect();
-	}
+	};
 }

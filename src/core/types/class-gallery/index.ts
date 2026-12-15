@@ -1,12 +1,7 @@
-import {
-	TExtensionArray
-} from '../common';
-
 /**
  * Gallery constructor options
  */
 export interface IGalleryOptions extends TGalleryDefaults {
-	filter?: string;
 	continue?: {
 		video: {
 			src?: string;
@@ -19,8 +14,6 @@ export interface IGalleryOptions extends TGalleryDefaults {
  * Default gallery options
  */
 export type TGalleryDefaults = {
-	extensions?: TExtensionArray;
-
 	video?: object;
 	list?: {
 		show: boolean;
@@ -34,7 +27,6 @@ export type TGalleryDefaults = {
 	sharpen?: boolean;
 	mobile?: boolean;
 	fitContent?: boolean;
-	encodeAll?: boolean;
 
 	volume?: number;
 	scrollInterval?: number;
@@ -57,7 +49,6 @@ export type TGalleryDataActive = {
 
 	selected?: {
 		src: null | string;
-		ext: null | string;
 		index: null | number;
 		type: null | number;
 	};
@@ -71,8 +62,9 @@ export type TGalleryDataActive = {
  */
 export type TGalleryTableItem = {
 	name: string;
-    url?: string;
-	size?: number;
+	type: 'image' | 'video' | 'audio';
+	url: string;
+	size?: string;
 	bytes?: number;
 	modified?: number;
 	dimensions?: {

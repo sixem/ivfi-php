@@ -10,7 +10,7 @@ html > body > .tooltip {
   padding: 6px 9px;
   border: 2px solid variables.$surface-border;
   border-radius: 3px;
-  background: #08090a;
+  background: variables.theme("color-background-popup");
   color: variables.$text-color;
   font: 400 0.8125rem / 1.45 Inter, sans-serif;
   white-space: pre-line;
@@ -26,7 +26,7 @@ html > body > .tooltip {
     .tooltipTitle {
       padding-bottom: 8px;
       border-bottom: 2px solid variables.$surface-border;
-      color: #d5d5d5;
+      color: variables.theme("color-text-secondary");
     }
 
     dl {
@@ -38,7 +38,7 @@ html > body > .tooltip {
     }
 
     dt {
-      color: #92929c;
+      color: variables.theme("color-text-muted");
     }
 
     dd {
@@ -49,5 +49,58 @@ html > body > .tooltip {
 
   &[hidden] {
     display: none;
+  }
+}
+
+.previewVolumeHint {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: max-content;
+  max-width: min(15rem, calc(100vw - 32px));
+  color: #fff;
+  font: 500 0.8125rem / 1.35 Inter, sans-serif;
+  pointer-events: none;
+  user-select: none;
+  transition: opacity 250ms ease;
+
+  &.is-hidden {
+    opacity: 0;
+  }
+
+  .previewVolumeBadge,
+  .previewSoundPrompt {
+    box-sizing: border-box;
+    padding: 4px 6px;
+    border-radius: 4px;
+    background: rgb(8 9 10 / 75%);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 20%);
+  }
+
+  .previewVolumeBadge {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+  }
+
+  .previewSoundPrompt {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
   }
 }

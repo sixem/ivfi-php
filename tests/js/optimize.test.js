@@ -6,12 +6,12 @@ import vm from 'node:vm';
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
-const source = fs.readFileSync(new URL('../src/core/classes/optimize/index.ts', import.meta.url), 'utf8');
+const source = fs.readFileSync(new URL('../../src/core/classes/optimize/index.ts', import.meta.url), 'utf8');
 const javascript = ts.transpileModule(source, {
 	compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
 }).outputText;
 
-function fixture()
+function fixture(viewport = { innerHeight: 200, clientHeight: 200, screenHeight: 800 })
 {
 	let nextId = 1;
 	const timers = new Map(), frames = new Map();
@@ -22,7 +22,8 @@ function fixture()
 		require: name => name === '../../helpers'
 			? { DOM: { style: { set: (element, styles) => Object.assign(element.style, styles) } } }
 			: { log: { debug: () => {} } },
-		document: { activeElement: null },
+		window: { get innerHeight() { return viewport.innerHeight; }, screen: { height: viewport.screenHeight } },
+		document: { activeElement: null, documentElement: { get clientHeight() { return viewport.clientHeight; } } },
 		performance: { now: () => 0 },
 		setTimeout: callback => queue(timers, callback),
 		clearTimeout: id => timers.delete(id),
@@ -48,7 +49,7 @@ function fixture()
 		addEventListener: () => {}, removeEventListener: () => {}
 	};
 	const optimizer = new module.exports.default({
-		page: { windowHeight: 200, scrolledY: 0 }, table, scope: [{ scrollY: 0 }, 'scrollY']
+		page: { windowHeight: viewport.innerHeight, scrolledY: 0 }, table, scope: [{ scrollY: 0 }, 'scrollY']
 	});
 	const flush = async () => {
 		for(let pass = 0; pass < 10 && (timers.size || frames.size || optimizer.refreshing); pass++)
@@ -59,7 +60,7 @@ function fixture()
 			await Promise.resolve();
 		}
 	};
-	return { optimizer, rows, flush };
+	return { optimizer, rows, flush, viewport };
 }
 
 const assertHiddenState = rows => {
@@ -95,5 +96,20 @@ test('performance sorting keeps incoming rows visible without waiting for a refr
 	assertViewportVisible(optimizer);
 	assertHiddenState(rows);
 	assert.ok(rows.some(row => row.classList.contains('hid-row')), 'refresh should still virtualize offscreen rows');
+	optimizer.destroy();
+});
+
+test('a viewport height of 0 at startup still shows a screen of rows, and recovers once known', async () => {
+	// Firefox for Android can report innerHeight (and clientHeight) as 0 while a page loads, with no resize afterwards.
+	const { optimizer, rows, flush, viewport } = fixture({ innerHeight: 0, clientHeight: 0, screenHeight: 800 });
+	await flush();
+	const shown = () => rows.filter(row => !row.classList.contains('hid-row')).length;
+	assert.ok(shown() >= 800 / 20, `a screen's worth of rows must be visible, got ${shown()}`);
+
+	viewport.innerHeight = viewport.clientHeight = 200;
+	optimizer.attemptRefresh();
+	await flush();
+	assert.ok(shown() >= 200 / 20 && shown() < 800 / 20 * 3, `the range follows the real height, got ${shown()}`);
+	assertHiddenState(rows);
 	optimizer.destroy();
 });

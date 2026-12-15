@@ -246,11 +246,12 @@ An example that'll exclude any `jpg` or `jpeg` files:
 ## Directory Sizes
 Key: **`directory_sizes`**
 
-Calculates directory sizes. This can slow down listings, especially with recursive scanning.
+Filesystem sizing counts visible regular files and skips symlinks. Failed scans show “–”; recursive scans can be slow.
 
 | Child key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `enabled` | Bool | `false` | Whether directory sizes should be calculated or not.
+| `enabled` | Bool | `false` | Display directory sizes from the selected source.
+| `source` | String | `filesystem` | Use `processor` to supply sizes without scanning. |
 | `recursive` | Bool | `false` | Recursively scans the directories when calculating the size.
 
 ## Footer
@@ -267,7 +268,7 @@ Shows generation time and optional project credits.
 |-----|------|---------|-------------|
 | `processor` | Bool/Array | `false` | Modify listing data with PHP callbacks. See [processor](processor.md).
 | `single_page` | Bool | `false` | Enables navigation between folders without forcing a page reload (experimental).
-| `encode_all` | Bool | `false` | Should `?` and `#` characters be encoded when processing URLs and filenames.
+| `encode_all` | Bool | `false` | Escape `?` and `#` in file URLs passed to `processor.item`. Links to scanned files are always URL-encoded.
 | `allow_unsafe_readme` | Bool | `false` | Allow HTML and unsafe links in [README previews](extras.md#readme-support). Trusted files only.
 | `allow_direct_access` | Bool | `false` | Whether direct access to the `indexer.php` should be allowed or not.
 | `path_checking` | String | `strict` | Use `strict` to keep resolved directory paths inside the media root. `weak` also allows symlinks to directories outside it.

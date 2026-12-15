@@ -6,7 +6,6 @@ import { log } from '../../modules/logger';
 /** Types */
 import {
 	TPageObject,
-	ITableRowMI,
 	TOptimizeOptions,
 	TOptimizeScope,
 	TOptimizeRowItem
@@ -54,11 +53,7 @@ export default class optimizeClass
 
 	private activeData: [Array<TOptimizeRowItem>, { [key: string]: number }];
 
-	private on: boolean | {
-		rowChange?: (
-			rows: Array<ITableRowMI> | NodeListOf<TOptimizeRowItem>
-		) => boolean | void;
-	};
+	private on: TOptimizeOptions['on'];
 
 	constructor(options: TOptimizeOptions)
 	{
@@ -83,7 +78,7 @@ export default class optimizeClass
 
 		this.enabled = false;
 		this.setup();
-	}
+	};
 
 	/**
 	 * Initiate the variables and set required data
@@ -142,14 +137,15 @@ export default class optimizeClass
 
 		/* Get current positioning and decide what rows can be hidden on page load */
 		const tablePosTop = table.getBoundingClientRect().top;
+		const viewport = this.viewportHeight();
 
 		const origin: number = Math.ceil(
 			this.page.scrolledY - (
-				tablePosTop + this.page.scrolledY) + (this.page.windowHeight / 2
+				tablePosTop + this.page.scrolledY) + (viewport / 2
 			)
 		);
 
-		const margin: number = Math.ceil(Math.ceil(this.page.windowHeight / rowHeight) * 1.75);
+		const margin: number = Math.ceil(Math.ceil(viewport / rowHeight) * 1.75);
 
 		this.getActiveData();
 		index = this.scanForClosest(origin, 1E3, index);
@@ -187,7 +183,7 @@ export default class optimizeClass
 		this.attemptRefresh();
 
 		return this.initiated;
-	}
+	};
 
 	/**
 	 * Called after table manipulation
@@ -233,8 +229,9 @@ export default class optimizeClass
 		this.page.scrolledY = (this.scope[0])[this.scope[1]];
 
 		const [activeRows, activeIndexes] = this.getActiveData();
-		const origin = Math.ceil(-table.getBoundingClientRect().top + this.page.windowHeight / 2);
-		const margin = Math.ceil(Math.ceil(this.page.windowHeight / this.rowHeight) * 1.75);
+		const viewport = this.viewportHeight();
+		const origin = Math.ceil(-table.getBoundingClientRect().top + viewport / 2);
+		const margin = Math.ceil(Math.ceil(viewport / this.rowHeight) * 1.75);
 		const fullIndex = this.scanForClosest(origin, 1E3, 0);
 		const index = this.getRelativeIndex(activeIndexes, fullIndex) ?? fullIndex;
 		const [start, limit] = this.calculateRange(index, margin);
@@ -279,7 +276,7 @@ export default class optimizeClass
 		this.attemptRefresh();
 
 		return true;
-	}
+	};
 
 	public setVisibleFlag = (item: TOptimizeRowItem, state: boolean): boolean =>
 	{
@@ -287,7 +284,7 @@ export default class optimizeClass
 		this.activeHasChanged = true;
 
 		return state;
-	}
+	};
 
 	/** Remeasure rows when a font finishes loading after optimization started. */
 	public remeasure = (): void =>
@@ -316,7 +313,21 @@ export default class optimizeClass
 			if(filter !== null && filter !== undefined) container.setAttribute('is-active-filter', filter);
 		}
 		this.refactor();
-	}
+	};
+
+	/**
+	 * Reads the viewport height when it is needed
+	 *
+	 * The page object's copy only updates on `resize`, and Firefox for Android can
+	 * report 0 while a page loads (for example in a background tab) without a later
+	 * `resize`. A 0 height would show a single row, so fall back to the screen height.
+	 */
+	private viewportHeight = (): number =>
+	{
+		const height = window.innerHeight || document.documentElement?.clientHeight || window.screen?.height || 0;
+		this.page.windowHeight = height;
+		return height;
+	};
 
 	/**
 	 * Calculates the active index range
@@ -331,7 +342,7 @@ export default class optimizeClass
 		const limit: number = (start + (margin * 2)) + negative;
 
 		return [start, limit];
-	}
+	};
 
 	/**
 	 * Gets the active rows and their indexes from stored rows
@@ -363,7 +374,7 @@ export default class optimizeClass
 		}
 
 		return this.activeData;
-	}
+	};
 
 	/**
 	 * Scans the structure for the closest element from origin
@@ -381,7 +392,7 @@ export default class optimizeClass
 		}
 
 		return index;
-	}
+	};
 
 	/**
 	 * Find index relative to the active rows
@@ -403,7 +414,7 @@ export default class optimizeClass
 		}
 
 		return relative;
-	}
+	};
 
 	private onFocusOut = (): void =>
 	{
@@ -411,7 +422,7 @@ export default class optimizeClass
 		this.focusVersion++;
 		this.rangeVersion = -1;
 		this.attemptRefresh();
-	}
+	};
 
 	private onFocus = (event: FocusEvent): void =>
 	{
@@ -419,9 +430,9 @@ export default class optimizeClass
 		this.focusVersion++;
 		this.rangeVersion = -1;
 		this.attemptRefresh();
-	}
+	};
 
-	private setRows = (index: number, rows: TOptimizeRowItem[], margin: number, applied: () => void): void =>
+	private setRows = (index: number, rows: TOptimizeRowItem[], margin: number, viewport: number, applied: () => void): void =>
 	{
 		const [start, limit] = this.calculateRange(index, margin);
 		const focused = this.focused;
@@ -458,12 +469,12 @@ export default class optimizeClass
 				this.rangeTop = start === 0 ? -Infinity : rows[start]?._offsetTop || 0;
 				this.rangeBottom = limit >= rows.length - 1 ? Infinity
 					: rows[limit]._offsetTop + rows[limit]._offsetHeight;
-				this.rangeHeight = this.page.windowHeight;
+				this.rangeHeight = viewport;
 				this.rangeVersion = focusVersion === this.focusVersion ? version : -1;
 			}
 		});
 		applied();
-	}
+	};
 
 	/**
 	 * Hides rows that are out of view - called on scroll, resize and so on
@@ -472,17 +483,18 @@ export default class optimizeClass
 	{
 		this.page.scrolledY = (this.scope[0])[this.scope[1]];
 		const tablePosTop = this.table.getBoundingClientRect().top;
-		const origin = Math.ceil(-tablePosTop + this.page.windowHeight / 2);
+		const viewport = this.viewportHeight();
+		const origin = Math.ceil(-tablePosTop + viewport / 2);
 		/* Refresh before either side has less than three quarters of a viewport buffered. */
-		if(this.rangeVersion === this.layoutVersion && this.rangeHeight === this.page.windowHeight
-			&& origin - this.page.windowHeight * 1.25 >= this.rangeTop
-			&& origin + this.page.windowHeight * 1.25 <= this.rangeBottom)
+		if(this.rangeVersion === this.layoutVersion && this.rangeHeight === viewport
+			&& origin - viewport * 1.25 >= this.rangeTop
+			&& origin + viewport * 1.25 <= this.rangeBottom)
 		{
 			if(this.frame !== null) cancelAnimationFrame(this.frame);
 			this.frame = null;
 			return Promise.resolve(refreshId);
 		}
-		const margin = Math.ceil(Math.ceil(this.page.windowHeight / this.rowHeight) * 1.75);
+		const margin = Math.ceil(Math.ceil(viewport / this.rowHeight) * 1.75);
 		const [activeRows, activeIndexes] = this.getActiveData();
 		const fullIndex = this.scanForClosest(origin, 1E3, 0);
 		const index = this.getRelativeIndex(activeIndexes, fullIndex) ?? fullIndex;
@@ -494,10 +506,10 @@ export default class optimizeClass
 			{
 				this.timer = null;
 				if(this.destroyed || version !== this.layoutVersion) return resolve(refreshId);
-				this.setRows(index, activeRows, margin, () => resolve(refreshId));
+				this.setRows(index, activeRows, margin, viewport, () => resolve(refreshId));
 			}, 0);
 		});
-	}
+	};
 
 	public attemptRefresh = (): void =>
 	{
@@ -518,7 +530,7 @@ export default class optimizeClass
 				this.attemptRefresh();
 			}
 		});
-	}
+	};
 
 	public destroy = (): void =>
 	{
@@ -528,5 +540,5 @@ export default class optimizeClass
 		if(this.timer !== null) clearTimeout(this.timer);
 		this.table.removeEventListener('focusin', this.onFocus);
 		this.table.removeEventListener('focusout', this.onFocusOut);
-	}
+	};
 }

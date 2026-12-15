@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import { makeZip } from 'client-zip';
 
 const ts = createRequire(import.meta.url)('typescript');
-const source = fs.readFileSync(new URL('../src/core/components/main/archive.ts', import.meta.url), 'utf8');
+const source = fs.readFileSync(new URL('../../src/core/components/main/archive.ts', import.meta.url), 'utf8');
 const javascript = ts.transpileModule(source, {
 	compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
 }).outputText;

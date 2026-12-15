@@ -1,5 +1,5 @@
 /** Types */
-import { IGalleryOptions } from '../class-gallery';
+import { IGalleryOptions, TGalleryTableItem } from '../class-gallery';
 import { TUserClient } from '../module-config';
 import type { RowSelection } from '../../modules/row-selection';
 
@@ -176,13 +176,7 @@ export namespace MComponentMain
 		sort: TSort;
 		overlay: TOverlay;
 
-		getTableItems?: () => Array<{
-			url?: string;
-			name?: string;
-			size?: string;
-			bytes?: number;
-			modified?: number;
-		}>;
+		getTableItems?: () => TGalleryTableItem[];
 
 		sortTableColumn?: (
 			target: HTMLElement
